@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<PackageId>SlavRim.ModSdk</PackageId>
+		<Version>0.1.0</Version>
+		<Authors>SlavRim</Authors>
+		<Description>MSBuild SDK for building multi-version RimWorld mods.</Description>
+		<PackageTags>rimworld;mod;msbuild;sdk</PackageTags>
+		<PackageProjectUrl>https://github.com/SlavRim/ModSdk</PackageProjectUrl>
+		<RepositoryUrl>https://github.com/SlavRim/ModSdk</RepositoryUrl>
+		<RepositoryType>git</RepositoryType>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+		<PackageType>MSBuildSdk</PackageType>
+		<IncludeBuildOutput>false</IncludeBuildOutput>
+		<SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+		<NoWarn>$(NoWarn);NU5128</NoWarn>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<None Include="Sdk\**" Pack="true" PackagePath="Sdk\%(RecursiveDir)%(Filename)%(Extension)" />
+		<None Include="README.md" Pack="true" PackagePath="\" />
+	</ItemGroup>
+
+</Project>

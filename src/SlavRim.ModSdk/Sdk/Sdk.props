@@ -1,0 +1,250 @@
+<Project>
+
+	<!--
+		SlavRim.ModSdk
+
+		Normally imported as the project SDK:
+			<Project Sdk="SlavRim.ModSdk">
+		It can also be imported directly from a consumer mod's
+		Directory.Build.props during SDK development.
+	-->
+
+	<!-- Locate the mod root (the folder containing versions.json). -->
+	<PropertyGroup>
+		<_ModRootFile>$([MSBuild]::GetPathOfFileAbove('versions.json', '$(MSBuildProjectDirectory)'))</_ModRootFile>
+		<ModRoot Condition="'$(ModRoot)' == '' and '$(_ModRootFile)' != ''">$([System.IO.Path]::GetDirectoryName('$(_ModRootFile)'))</ModRoot>
+		<ModRoot Condition="'$(ModRoot)' != ''">$([MSBuild]::EnsureTrailingSlash('$(ModRoot)'))</ModRoot>
+	</PropertyGroup>
+
+	<!-- Generated from the mod's versions.json by rim-mod-tool sync-versions. -->
+	<Import Project="$(ModRoot)Generated/Versions.g.props"
+			Condition="'$(ModRoot)' != '' and Exists('$(ModRoot)Generated/Versions.g.props')" />
+
+	<!-- Visual Studio / Batch Build configurations are derived from versions.json. -->
+	<PropertyGroup Condition="'$(Configurations)' == ''">
+		<Configurations>Debug;Release;$(RimWorldVersions.Replace(';', '_DEBUG;'))_DEBUG;$(RimWorldVersions)</Configurations>
+	</PropertyGroup>
+
+	<PropertyGroup>
+		<Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
+		<!-- Game-version configuration names are not valid C# symbols. -->
+		<DisableImplicitConfigurationDefines>true</DisableImplicitConfigurationDefines>
+	</PropertyGroup>
+
+	<!-- Configuration aliases: Debug/Release use the default game version. -->
+	<PropertyGroup>
+		<IsDebugBuild Condition="'$(Configuration)' == 'Debug'">true</IsDebugBuild>
+		<IsDebugBuild Condition="$([System.String]::Copy('$(Configuration)').EndsWith('_DEBUG'))">true</IsDebugBuild>
+		<IsDebugBuild Condition="'$(IsDebugBuild)' == ''">false</IsDebugBuild>
+
+		<GameVersion Condition="'$(GameVersion)' == '' and '$(Configuration)' == 'Debug'">$(DefaultGameVersion)</GameVersion>
+		<GameVersion Condition="'$(GameVersion)' == '' and '$(Configuration)' == 'Release'">$(DefaultGameVersion)</GameVersion>
+		<GameVersion Condition="'$(GameVersion)' == '' and $([System.String]::Copy('$(Configuration)').StartsWith('1.'))">$(Configuration.Replace('_DEBUG', ''))</GameVersion>
+	</PropertyGroup>
+
+	<!--
+		Per-version restore/output paths. Must be set before Microsoft.Common.props,
+		which is why this SDK is imported as the top-level project SDK (or from
+		Directory.Build.props during local development).
+	-->
+	<PropertyGroup Condition="'$(GameVersion)' != ''">
+		<BaseIntermediateOutputPath>$(ModRoot)obj/$(GameVersion)/</BaseIntermediateOutputPath>
+		<MSBuildProjectExtensionsPath>$(BaseIntermediateOutputPath)</MSBuildProjectExtensionsPath>
+		<BaseOutputPath>$(ModRoot)bin/$(GameVersion)/</BaseOutputPath>
+	</PropertyGroup>
+
+	<!-- When used as <Project Sdk="SlavRim.ModSdk">, load the underlying .NET SDK. -->
+	<PropertyGroup>
+		<_SlavRimModSdkBasePropsAlreadyLoaded Condition="'$(UsingMicrosoftNETSdk)' == 'true'">true</_SlavRimModSdkBasePropsAlreadyLoaded>
+	</PropertyGroup>
+
+	<Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" Condition="'$(_SlavRimModSdkBasePropsAlreadyLoaded)' != 'true'" />
+
+	<PropertyGroup Condition="'$(_SlavRimModSdkBasePropsAlreadyLoaded)' != 'true'">
+		<_SlavRimModSdkOwnsBaseSdk>true</_SlavRimModSdkOwnsBaseSdk>
+	</PropertyGroup>
+
+	<!-- Target framework and reference package metadata for the selected version. -->
+	<Import Project="$(ModRoot)Generated/VersionSelection.g.props"
+			Condition="'$(ModRoot)' != '' and Exists('$(ModRoot)Generated/VersionSelection.g.props')" />
+
+	<!-- LocalPaths.props is imported after GameVersion so its Choose blocks can match. -->
+	<Import Project="$(ModRoot)LocalPaths.props"
+			Condition="'$(ModRoot)' != '' and Exists('$(ModRoot)LocalPaths.props')" />
+	<PropertyGroup>
+		<_RimWorldLocalPathsLoaded>true</_RimWorldLocalPathsLoaded>
+	</PropertyGroup>
+
+	<PropertyGroup>
+		<ModName Condition="'$(ModName)' == ''">$(MSBuildProjectName)</ModName>
+		<RootNamespace Condition="'$(RootNamespace)' == ''">$(MSBuildProjectName.Replace(' ', '.'))</RootNamespace>
+	</PropertyGroup>
+
+	<!-- Mod layout, always relative to ModRoot rather than the solution directory. -->
+	<PropertyGroup>
+		<AssetsDir Condition="'$(AssetsDir)' == ''">$(ModRoot)Assets/</AssetsDir>
+		<AssetsDir>$([MSBuild]::EnsureTrailingSlash('$(AssetsDir)'))</AssetsDir>
+
+		<ModBuildDir Condition="'$(ModBuildDir)' == ''">$(ModRoot)build/</ModBuildDir>
+		<ModBuildDir>$([MSBuild]::EnsureTrailingSlash('$(ModBuildDir)'))</ModBuildDir>
+
+		<ModOutputPath>$(ModBuildDir)$(ModName)/</ModOutputPath>
+		<ModOutputVersionPath>$(ModOutputPath)$(GameVersion)/</ModOutputVersionPath>
+		<ModAssembliesFolder>Assemblies/</ModAssembliesFolder>
+		<ModOutputAssembliesPath>$(ModOutputVersionPath)$(ModAssembliesFolder)</ModOutputAssembliesPath>
+	</PropertyGroup>
+
+	<PropertyGroup>
+		<RimWorldDir Condition="'$(RimWorldDir)' == ''">$(RIMWORLD_DIR)</RimWorldDir>
+		<GameDir Condition="'$(GameDir)' == ''">$(GAME_DIR)</GameDir>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(RimWorldRefVersionOverride)' != ''">
+		<RimWorldRefVersion>$(RimWorldRefVersionOverride)</RimWorldRefVersion>
+	</PropertyGroup>
+
+	<PropertyGroup>
+		<RimWorldDir Condition="'$(RimWorldDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$(RimWorldDir)'))</RimWorldDir>
+		<GameDir Condition="'$(GameDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$(GameDir)'))</GameDir>
+	</PropertyGroup>
+
+	<!-- Best-effort detection; rim-mod-tool setup is more thorough. -->
+	<PropertyGroup>
+		<AutoDetectRimWorld Condition="'$(AutoDetectRimWorld)' == ''">true</AutoDetectRimWorld>
+
+		<_SteamFromRegistry Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(registry:HKEY_CURRENT_USER\Software\Valve\Steam@SteamPath)</_SteamFromRegistry>
+		<_SteamFromRegistry Condition="'$(_SteamFromRegistry)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">$(registry:HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Valve\Steam@InstallPath)</_SteamFromRegistry>
+
+		<_ProgramFilesX86>$([System.Environment]::GetEnvironmentVariable('ProgramFiles(x86)'))</_ProgramFilesX86>
+		<_ProgramFiles>$([System.Environment]::GetEnvironmentVariable('ProgramFiles'))</_ProgramFiles>
+
+		<_SteamDir Condition="'$(_SteamFromRegistry)' != ''">$(_SteamFromRegistry)</_SteamDir>
+		<_SteamDir Condition="'$(_SteamDir)' == '' and '$(_ProgramFilesX86)' != ''">$([System.IO.Path]::Combine('$(_ProgramFilesX86)', 'Steam'))</_SteamDir>
+		<_SteamDir Condition="'$(_SteamDir)' == '' and '$(_ProgramFiles)' != ''">$([System.IO.Path]::Combine('$(_ProgramFiles)', 'Steam'))</_SteamDir>
+		<_SteamDir Condition="'$(_SteamDir)' == '' and $([MSBuild]::IsOSPlatform('Linux')) and Exists('$(HOME)/.steam/steam')">$(HOME)/.steam/steam</_SteamDir>
+		<_SteamDir Condition="'$(_SteamDir)' == '' and $([MSBuild]::IsOSPlatform('Linux')) and Exists('$(HOME)/.local/share/Steam')">$(HOME)/.local/share/Steam</_SteamDir>
+		<_SteamDir Condition="'$(_SteamDir)' == '' and $([MSBuild]::IsOSPlatform('OSX'))">$(HOME)/Library/Application Support/Steam</_SteamDir>
+
+		<_RimWorldCandidate Condition="'$(_SteamDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$([System.IO.Path]::Combine('$(_SteamDir)', 'steamapps', 'common', 'RimWorld'))'))</_RimWorldCandidate>
+		<_RimWorldCandidateVersionText Condition="'$(_RimWorldCandidate)' != '' and Exists('$(_RimWorldCandidate)Version.txt')">$([System.IO.File]::ReadAllText('$(_RimWorldCandidate)Version.txt').Trim())</_RimWorldCandidateVersionText>
+		<_RimWorldCandidateMatches Condition="'$(_RimWorldCandidateVersionText)' != '' and '$(GameVersion)' != ''">$([System.String]::Copy('$(_RimWorldCandidateVersionText)').StartsWith('$(GameVersion)'))</_RimWorldCandidateMatches>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(RimWorldDir)' == '' and '$(AutoDetectRimWorld)' != 'false' and '$(_RimWorldCandidateMatches)' == 'true'">
+		<RimWorldDir>$(_RimWorldCandidate)</RimWorldDir>
+	</PropertyGroup>
+	<PropertyGroup Condition="'$(GameDir)' == '' and '$(RimWorldDir)' != ''">
+		<GameDir>$(RimWorldDir)</GameDir>
+	</PropertyGroup>
+
+	<!-- Managed assemblies for versions that still ship a Mono/Unity runtime. -->
+	<PropertyGroup>
+		<RimWorldManagedSubdir Condition="'$(RimWorldManagedSubdir)' != '' and $([MSBuild]::IsOSPlatform('Linux'))">RimWorldLinux_Data/Managed</RimWorldManagedSubdir>
+		<RimWorldManagedSubdir Condition="'$(RimWorldManagedSubdir)' != '' and $([MSBuild]::IsOSPlatform('OSX'))">Contents/Resources/Data/Managed</RimWorldManagedSubdir>
+		<RimWorldAssembliesDir Condition="'$(RimWorldDir)' != '' and '$(RimWorldManagedSubdir)' != ''">$([MSBuild]::EnsureTrailingSlash('$([System.IO.Path]::Combine('$(RimWorldDir)', '$(RimWorldManagedSubdir)'))'))</RimWorldAssembliesDir>
+	</PropertyGroup>
+
+	<!-- Deployment paths. -->
+	<PropertyGroup>
+		<GameModsPath Condition="'$(GameDir)' != ''">$(GameDir)Mods/</GameModsPath>
+		<GameModPath Condition="'$(GameModsPath)' != ''">$(GameModsPath)$(ModName)/</GameModPath>
+		<GameModAssembliesPath Condition="'$(GameModPath)' != ''">$(GameModPath)$(ModAssembliesFolder)</GameModAssembliesPath>
+	</PropertyGroup>
+
+	<PropertyGroup>
+		<UseLocalGameAssemblies Condition="'$(UseLocalGameAssemblies)' == ''">false</UseLocalGameAssemblies>
+		<PublicizeGameAssemblies Condition="'$(PublicizeGameAssemblies)' == ''">false</PublicizeGameAssemblies>
+		<Deploy Condition="'$(Deploy)' == ''">false</Deploy>
+		<CleanDeployedMod Condition="'$(CleanDeployedMod)' == ''">false</CleanDeployedMod>
+	</PropertyGroup>
+
+	<PropertyGroup>
+		<TargetFramework Condition="'$(RimWorldTargetFramework)' != ''">$(RimWorldTargetFramework)</TargetFramework>
+		<TargetFramework Condition="'$(TargetFramework)' == ''">net48</TargetFramework>
+	</PropertyGroup>
+
+	<PropertyGroup>
+		<OutputType>Library</OutputType>
+		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+		<AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+		<Deterministic>true</Deterministic>
+		<LangVersion>latest</LangVersion>
+		<Nullable>annotations</Nullable>
+		<NoWarn>$(NoWarn);MSB3052;CS1591;CS8618;CS8603</NoWarn>
+		<DebugType>portable</DebugType>
+		<DebugSymbols Condition="'$(IsDebugBuild)' == 'true'">true</DebugSymbols>
+		<Optimize Condition="'$(IsDebugBuild)' == 'true'">false</Optimize>
+		<Optimize Condition="'$(IsDebugBuild)' != 'true'">true</Optimize>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(IsDebugBuild)' == 'true'">
+		<DefineConstants>$(DefineConstants);DEBUG</DefineConstants>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(GameVersion)' != ''">
+		<DefineConstants>$(DefineConstants);RW_$(GameVersion.Replace('.', '_'))</DefineConstants>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(GameVersion)' != ''">
+		<DefineConstants Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(GameVersion)', '1.3'))">$(DefineConstants);RW_1_3_OR_GREATER</DefineConstants>
+		<DefineConstants Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(GameVersion)', '1.4'))">$(DefineConstants);RW_1_4_OR_GREATER</DefineConstants>
+		<DefineConstants Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(GameVersion)', '1.5'))">$(DefineConstants);RW_1_5_OR_GREATER</DefineConstants>
+		<DefineConstants Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(GameVersion)', '1.6'))">$(DefineConstants);RW_1_6_OR_GREATER</DefineConstants>
+		<DefineConstants Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(GameVersion)', '1.7'))">$(DefineConstants);RW_1_7_OR_GREATER</DefineConstants>
+	</PropertyGroup>
+
+	<PropertyGroup>
+		<RimWorldRefSource Condition="'$(UseLocalGameAssemblies)' == 'true' and '$(RimWorldLocalRefsSupported)' == 'true' and '$(RimWorldAssembliesDir)' != ''">local game assemblies</RimWorldRefSource>
+		<RimWorldRefSource Condition="'$(RimWorldRefSource)' == ''">NuGet Krafs.Rimworld.Ref $(RimWorldRefVersion)</RimWorldRefSource>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Krafs.Rimworld.Ref"
+						  Version="$(RimWorldRefVersion)"
+						  ExcludeAssets="runtime"
+						  PrivateAssets="all"
+						  Condition="'$(RimWorldRefVersion)' != '' and ('$(UseLocalGameAssemblies)' != 'true' or '$(RimWorldLocalRefsSupported)' != 'true' or '$(RimWorldAssembliesDir)' == '')" />
+
+		<PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48"
+						  Version="1.0.3"
+						  ExcludeAssets="runtime"
+						  PrivateAssets="all"
+						  Condition="'$(RimWorldTargetFramework)' == 'net48'" />
+
+		<PackageReference Include="PolySharp"
+						  Version="1.17.1"
+						  PrivateAssets="all"
+						  Condition="'$(RimWorldTargetFramework)' == 'net48'" />
+
+		<PackageReference Include="Krafs.Publicizer"
+						  Version="2.3.2"
+						  PrivateAssets="all"
+						  Condition="'$(PublicizeGameAssemblies)' == 'true'" />
+	</ItemGroup>
+
+	<ItemGroup Condition="'$(UseLocalGameAssemblies)' == 'true' and '$(RimWorldLocalRefsSupported)' == 'true' and '$(RimWorldAssembliesDir)' != ''">
+		<Reference Include="$(RimWorldAssembliesDir)*.dll" Private="false" />
+	</ItemGroup>
+
+	<ItemGroup Condition="'$(PublicizeGameAssemblies)' == 'true'">
+		<Publicize Include="Assembly-CSharp" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Using Include="System" />
+		<Using Include="System.Reflection" />
+		<Using Include="System.Collections" />
+		<Using Include="System.Collections.Generic" />
+		<Using Include="System.Linq" />
+		<Using Include="System.Runtime.CompilerServices" />
+		<Using Include="UnityEngine" />
+		<Using Include="RimWorld" />
+		<Using Include="Verse" />
+		<Using Include="Verse.AI" />
+		<Using Static="true" Include="Verse.TranslatorFormattedStringExtensions" />
+		<Using Alias="RimRandom" Include="Verse.Rand" />
+	</ItemGroup>
+
+</Project>

@@ -1,34 +1,207 @@
-name: .NET build
+name: build
 
 on:
   push:
     branches: [ "main", "dev" ]
+    tags: [ "v*" ]
   pull_request:
     branches: [ "main", "dev" ]
 
 jobs:
-  build:
-
+  sdk:
+    name: Build SDK
     runs-on: windows-latest
-
     steps:
-    - name: Checkout Code
-      uses: actions/checkout@v3
-      with:
-        token: ${{ secrets.GH_PAT }}
-        submodules: recursive
+      - uses: actions/checkout@v4
 
-    - name: Setup dotnet
-      uses: actions/setup-dotnet@v2
-      with:
-        dotnet-version: | 
-          7.0.x
-    
-    - name: Build
-      run: |
-        Get-ChildItem . -Filter *.sln | Foreach-Object { 
-          dotnet build $_.FullName /t:BatchBuild -v n
-          if($SuccessCodes -notcontains $LastExitCode) {
-            Exit $LastExitCode 
-          } 
-        }
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build SDK solution
+        run: dotnet build ModSDK.sln -c Release
+
+      - name: Resolve package version
+        id: package
+        shell: pwsh
+        run: |
+          $version = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF.Substring(11) } else { '0.1.0' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Validate ExampleMod package pins
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $version = '${{ steps.package.outputs.version }}'
+          $global = Get-Content ExampleMod/global.json -Raw | ConvertFrom-Json
+          $sdkPin = $global.'msbuild-sdks'.'SlavRim.ModSdk'
+          if ($sdkPin -ne $version) {
+            throw "ExampleMod/global.json pins SlavRim.ModSdk $sdkPin, expected $version."
+          }
+
+          $manifest = Get-Content ExampleMod/.config/dotnet-tools.json -Raw | ConvertFrom-Json
+          $toolPin = $manifest.tools.'SlavRim.ModTool'.version
+          if ($toolPin -ne $version) {
+            throw "ExampleMod/.config/dotnet-tools.json pins SlavRim.ModTool $toolPin, expected $version."
+          }
+
+      - name: Pack SDK and tool
+        run: |
+          dotnet pack src/SlavRim.ModSdk/SlavRim.ModSdk.csproj -c Release -p:Version=${{ steps.package.outputs.version }} -o artifacts/packages
+          dotnet pack tools/SlavRim.ModTool/SlavRim.ModTool.csproj -c Release -p:Version=${{ steps.package.outputs.version }} -o artifacts/packages
+
+      - name: Upload SDK packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdk-packages
+          path: artifacts/packages/*.nupkg
+          if-no-files-found: error
+
+  metadata:
+    name: Version metadata
+    runs-on: windows-latest
+    outputs:
+      matrix: ${{ steps.versions.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build mod tool
+        run: dotnet build tools/SlavRim.ModTool/SlavRim.ModTool.csproj -v:q
+
+      - name: Check generated example files
+        run: dotnet run --no-build --project tools/SlavRim.ModTool/SlavRim.ModTool.csproj -- sync-versions --check --root ExampleMod
+
+      - name: Read example matrix
+        id: versions
+        run: dotnet run --no-build --project tools/SlavRim.ModTool/SlavRim.ModTool.csproj -- matrix --root ExampleMod --github-output
+
+  example:
+    name: ExampleMod ${{ matrix.version }}
+    needs: [ metadata, sdk ]
+    runs-on: windows-latest
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.metadata.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download SDK packages
+        uses: actions/download-artifact@v4
+        with:
+          name: sdk-packages
+          path: artifacts/local-packages
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build ExampleMod
+        run: dotnet build ExampleMod/src/ExampleMod.csproj -c ${{ matrix.version }} -p:Deploy=false -p:UseLocalGameAssemblies=false
+
+      - name: Verify ExampleMod output
+        if: success()
+        run: dotnet run --project tools/SlavRim.ModTool/SlavRim.ModTool.csproj -- verify --root ExampleMod --version ${{ matrix.version }} --no-build
+
+      - name: Upload ExampleMod version
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mod-${{ matrix.version }}
+          path: ExampleMod/build/ExampleMod/${{ matrix.version }}
+          if-no-files-found: error
+
+  package:
+    name: Package ExampleMod
+    needs: example
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mod-*
+          path: artifacts
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Package universal ExampleMod
+        run: dotnet run --project tools/SlavRim.ModTool/SlavRim.ModTool.csproj -- package --root ExampleMod --artifacts artifacts --output ExampleMod.zip
+
+      - name: Upload ExampleMod zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: ExampleMod
+          path: ExampleMod.zip
+          if-no-files-found: error
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [ sdk, package ]
+    runs-on: windows-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Validate release packages
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF.Substring(11)
+          $expected = @(
+            "SlavRim.ModSdk.$version.nupkg",
+            "SlavRim.ModTool.$version.nupkg"
+          )
+
+          foreach ($name in $expected) {
+            $path = Join-Path "artifacts/sdk-packages" $name
+            if (-not (Test-Path $path)) {
+              throw "Missing expected package: $path"
+            }
+          }
+
+      - name: NuGet login
+        id: nuget-login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Publish packages to NuGet
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Get-ChildItem "artifacts/sdk-packages/*.nupkg" | ForEach-Object {
+            dotnet nuget push $_.FullName `
+              --source https://api.nuget.org/v3/index.json `
+              --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }} `
+              --skip-duplicate
+
+            if ($LASTEXITCODE -ne 0) {
+              throw "NuGet push failed for $($_.Name) (exit code $LASTEXITCODE)."
+            }
+          }
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            artifacts/sdk-packages/*.nupkg
+            artifacts/ExampleMod/ExampleMod.zip
