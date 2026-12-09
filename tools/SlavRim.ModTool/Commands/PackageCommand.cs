@@ -16,7 +16,7 @@ public static class PackageCommand
 
         if (!Directory.Exists(artifacts))
         {
-            throw new InvalidOperationException($"Artifacts directory does not exist: {artifacts}");
+            Directory.CreateDirectory(artifacts);
         }
 
         var stageRoot = Path.Combine(Path.GetTempPath(), "slavrim-mod-package-" + Guid.NewGuid().ToString("N"));
