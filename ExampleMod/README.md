@@ -125,7 +125,7 @@ Paths are resolved in this order:
 build into a game directory whose `Version.txt` does not match the selected game
 version.
 
-`rim-mod-tool setup` writes both `LocalPaths.props` and `Properties/launchSettings.json`
+`rim-mod-tool setup` writes both `LocalPaths.props` and `src/Properties/launchSettings.json`
 (git-ignored), or edit `LocalPaths.props.example` by hand.
 
 ## Output layout
@@ -179,7 +179,7 @@ The same values are embedded as `AssemblyMetadataAttribute`s and read by
 - `ExampleMod.slnx` configurations
 - `Assets/LoadFolders.xml`
 - `Assets/About/About.xml` `supportedVersions`
-- `Properties/launchSettings.example.json`
+- `src/Properties/launchSettings.example.json`
 - the table above
 
 Do not edit generated files by hand. Run:

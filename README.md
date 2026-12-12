@@ -148,7 +148,7 @@ The tool generates:
 - `ExampleMod.slnx` configurations
 - `Assets/LoadFolders.xml`
 - `Assets/About/About.xml` `supportedVersions`
-- `Properties/launchSettings.example.json`
+- `src/Properties/launchSettings.example.json`
 - the version table in the mod README
 
 Optional inputs are updated only when present: `README.md` (when it contains the

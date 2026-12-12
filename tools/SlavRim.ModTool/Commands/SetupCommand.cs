@@ -110,7 +110,7 @@ public static class SetupCommand
             return;
         }
 
-        var path = Path.Combine(repo.Root, "Properties", "launchSettings.json");
+        var path = Path.Combine(repo.Root, "src", "Properties", "launchSettings.json");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(
             path,
