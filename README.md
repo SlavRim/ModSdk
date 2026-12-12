@@ -4,12 +4,29 @@ Reusable MSBuild SDK and tooling for RimWorld mods.
 
 - **`src/SlavRim.ModSdk`** — the MSBuild SDK (packs to `SlavRim.ModSdk.nupkg`).
 - **`tools/SlavRim.ModTool`** — cross-platform C# CLI that manages versions and builds.
-- **`ExampleMod`** — a standalone user-end mod repository that consumes the packaged SDK from NuGet.
+- **`ExampleMod`** — a git submodule pointing at
+  [SlavRim/ExampleMod](https://github.com/SlavRim/ExampleMod), a standalone
+  user-end mod repository that consumes the packaged SDK from NuGet.
 - **`ModSDK.slnx`** — builds the SDK and tool.
 
 ## Requirements
 
 - [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0)
+- Git with submodule support
+
+## Clone
+
+`ExampleMod` is a submodule, so clone recursively:
+
+```powershell
+git clone --recurse-submodules https://github.com/SlavRim/ModSdk
+```
+
+For an existing checkout, initialize or update the submodule:
+
+```powershell
+git submodule update --init --recursive
+```
 
 ## Use the SDK in your mod
 
@@ -223,9 +240,19 @@ dotnet pack tools/SlavRim.ModTool/SlavRim.ModTool.csproj -c Release -o artifacts
 
 ## ExampleMod
 
-`ExampleMod` is the standalone consumer template. It has its own `global.json`,
-`.config/dotnet-tools.json`, and solution; it does not import anything from this
-repository's source tree.
+`ExampleMod` is the standalone consumer template. It is a git submodule of
+[`SlavRim/ExampleMod`](https://github.com/SlavRim/ExampleMod), with its own
+`global.json`, `.config/dotnet-tools.json`, and solution; it does not import
+anything from this repository's source tree.
+
+Make changes in the ExampleMod repository, then update this repository's
+submodule pointer:
+
+```powershell
+git submodule update --remote ExampleMod
+git add ExampleMod .gitmodules
+git commit -m "Update ExampleMod submodule"
+```
 
 It pins the published packages:
 
@@ -315,9 +342,10 @@ commands, generated files, local paths, and version workflow.
 
 ## CI
 
-The root workflow builds and packs the SDK, checks generated example files, builds
-the example across all supported game versions, verifies the packaged output, and
-assembles a universal `ExampleMod.zip`.
+The root workflow checks out the `ExampleMod` submodule, builds and packs the SDK,
+checks generated example files, builds the example across all supported game
+versions, verifies the packaged output, and assembles a universal `ExampleMod.zip`.
+CI builds the submodule revision pinned by this repository.
 
 ## Release
 

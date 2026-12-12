@@ -1,0 +1,4 @@
+[submodule "ExampleMod"]
+	path = ExampleMod
+	url = https://github.com/SlavRim/ExampleMod
+	branch = main
