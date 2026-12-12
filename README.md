@@ -5,47 +5,104 @@ Reusable MSBuild SDK and tooling for RimWorld mods.
 - **`src/SlavRim.ModSdk`** — the MSBuild SDK (packs to `SlavRim.ModSdk.nupkg`).
 - **`tools/SlavRim.ModTool`** — cross-platform C# CLI that manages versions and builds.
 - **`ExampleMod`** — a standalone user-end mod repository that consumes the packaged SDK from NuGet.
-- **`ModSDK.sln`** — builds the SDK and tool.
+- **`ModSDK.slnx`** — builds the SDK and tool.
 
 ## Requirements
 
 - [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0)
 
-## Build the SDK
+## Use the SDK in your mod
 
-```powershell
-dotnet build ModSDK.sln
-dotnet pack src/SlavRim.ModSdk/SlavRim.ModSdk.csproj -c Release -o artifacts/packages
-dotnet pack tools/SlavRim.ModTool/SlavRim.ModTool.csproj -c Release -o artifacts/packages
-```
+### 1. Pin the SDK
 
-## How a mod uses the SDK
-
-A mod root contains `versions.json`, `Assets/`, `src/`, and generated files in `Generated/`.
-
-### Packaged SDK
-
-Pin the SDK in `global.json`:
+Create `global.json` in the mod root:
 
 ```json
 {
+  "sdk": {
+    "version": "10.0.100",
+    "rollForward": "latestFeature"
+  },
   "msbuild-sdks": {
-    "SlavRim.ModSdk": "0.1.0"
+    "SlavRim.ModSdk": "<latest>"
   }
 }
 ```
 
-Use it as the project SDK:
+Replace `<latest>` with the latest version from nuget.org. You can find it with:
+
+```powershell
+dotnet package search SlavRim.ModSdk --exact-match
+```
+
+### 2. Use it as the project SDK
+
+`src/MyMod.csproj`:
 
 ```xml
 <Project Sdk="SlavRim.ModSdk">
 	<PropertyGroup>
 		<ModName>MyMod</ModName>
+		<RootNamespace>MyMod</RootNamespace>
 	</PropertyGroup>
 </Project>
 ```
 
-### ExampleMod
+The mod root must contain `versions.json`. A typical layout is `versions.json`,
+`Assets/`, `src/`, and generated files in `Generated/`. See
+[Version definitions](#version-definitions).
+
+Game assemblies are publicized by default with `Krafs.Publicizer`. Disable it with:
+
+```powershell
+dotnet build src/MyMod.csproj -p:PublicizeGameAssemblies=false
+```
+
+### 3. Install the CLI
+
+```powershell
+dotnet tool install -g SlavRim.ModTool
+```
+
+To update the pinned SDK and tool versions later:
+
+```powershell
+rim-mod-tool update
+```
+
+### 4. Generate files and build
+
+```powershell
+rim-mod-tool sync-versions
+dotnet build src/MyMod.csproj
+```
+
+When building a solution directly, pass the configuration explicitly:
+
+```powershell
+dotnet build MyMod.slnx -c 1.7_DEBUG
+```
+
+Optional commands:
+
+```powershell
+rim-mod-tool setup
+rim-mod-tool build
+rim-mod-tool dev --version 1.7
+rim-mod-tool verify
+```
+
+The easiest starting point is to copy [`ExampleMod`](ExampleMod/) and rename it.
+
+## Build the SDK
+
+```powershell
+dotnet build ModSDK.slnx
+dotnet pack src/SlavRim.ModSdk/SlavRim.ModSdk.csproj -c Release -o artifacts/packages
+dotnet pack tools/SlavRim.ModTool/SlavRim.ModTool.csproj -c Release -o artifacts/packages
+```
+
+## ExampleMod
 
 `ExampleMod` is the standalone consumer template. It has its own `global.json`,
 `.config/dotnet-tools.json`, solution, and wrappers; it does not import anything from
@@ -53,24 +110,28 @@ this repository's source tree.
 
 It pins the published packages:
 
-- `SlavRim.ModSdk` `0.1.0` in `ExampleMod/global.json` and `ExampleMod/src/ExampleMod.csproj`
-- `SlavRim.ModTool` `0.1.0` in `ExampleMod/.config/dotnet-tools.json`
+- `SlavRim.ModSdk` in `ExampleMod/global.json` and `ExampleMod/src/ExampleMod.csproj`
+- `SlavRim.ModTool` in `ExampleMod/.config/dotnet-tools.json`
 
-Keep those versions in sync when releasing a new SDK/tool version.
+Keep them in sync when upgrading.
 
 ### Local SDK development
 
-To build `ExampleMod` against the SDK and tool from source, pack them into the local
-feed referenced by the root `NuGet.config`:
+`ExampleMod` restores `SlavRim.ModSdk` and `SlavRim.ModTool` from nuget.org by default.
+To build it against the SDK and tool from source, copy the example local feed config
+and pack the packages into it:
 
 ```powershell
+Copy-Item NuGet.config.example NuGet.config
 dotnet pack src/SlavRim.ModSdk/SlavRim.ModSdk.csproj -c Release -o artifacts/local-packages
 dotnet pack tools/SlavRim.ModTool/SlavRim.ModTool.csproj -c Release -o artifacts/local-packages
-dotnet build ExampleMod/ExampleMod.sln
+dotnet build ExampleMod/src/ExampleMod.csproj
 ```
 
-CI uses the same local feed by downloading the freshly packed `sdk-packages` artifact
-before building `ExampleMod`.
+Delete `NuGet.config` to return to restoring from nuget.org.
+
+CI uses the same local feed by copying `NuGet.config.example` after downloading the
+freshly packed `sdk-packages` artifact.
 
 ## Version definitions
 
@@ -84,11 +145,15 @@ The tool generates:
 
 - `Generated/Versions.g.props`
 - `Generated/VersionSelection.g.props`
-- `ExampleMod.sln` configurations
+- `ExampleMod.slnx` configurations
 - `Assets/LoadFolders.xml`
 - `Assets/About/About.xml` `supportedVersions`
 - `Properties/launchSettings.example.json`
 - the version table in the mod README
+
+Optional inputs are updated only when present: `README.md` (when it contains the
+`VERSIONS` markers), `Assets/About/About.xml`, and the solution file. A solution is
+not required to use the tool.
 
 ## Tool
 
@@ -108,7 +173,7 @@ cd ExampleMod
 Or install the packaged tool:
 
 ```powershell
-dotnet tool install -g SlavRim.ModTool --add-source artifacts/packages --version 0.1.0
+dotnet tool install -g SlavRim.ModTool --add-source artifacts/packages
 rim-mod-tool sync-versions --root ExampleMod
 ```
 
@@ -122,6 +187,7 @@ Commands:
 
 ```text
 sync-versions [--check]
+update [--check] [--no-restore]
 add-version --version 1.8 --ref-package 1.8.5033 [--experimental] [--make-default]
 setup [--force] [--rimworld-dir PATH]...
 build [--release] [--version 1.7] [--deploy] [--local-refs]
@@ -146,7 +212,7 @@ assembles a universal `ExampleMod.zip`.
 
 ## Release
 
-Pushing a tag such as `v0.1.0` runs the full build, packs `SlavRim.ModSdk` and
+Pushing a tag such as `v0.2.0` runs the full build, packs `SlavRim.ModSdk` and
 `SlavRim.ModTool`, publishes both to nuget.org with Trusted Publishing, and creates
 the GitHub release.
 

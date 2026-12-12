@@ -10,11 +10,23 @@ public static class SolutionGenerator
     private const string ProjectConfigurationsHeader = "\tGlobalSection(ProjectConfigurationPlatforms) = postSolution";
     private const string EndSection = "\tEndGlobalSection";
 
-    public static string Update(string current, VersionTable table, string projectFile)
+    public static string Update(string current, VersionTable table, string projectFile, string solutionFile)
+    {
+        return string.Equals(Path.GetExtension(solutionFile), ".slnx", StringComparison.OrdinalIgnoreCase)
+            ? SlnxSolutionGenerator.Update(current, table, projectFile, solutionFile)
+            : UpdateSln(current, table, projectFile);
+    }
+
+    private static string UpdateSln(string current, VersionTable table, string projectFile)
     {
         var normalized = XmlIo.Normalize(current);
         var lines = normalized.Split('\n').ToList();
         var projectName = Path.GetFileName(projectFile);
+
+        var versions = table.Versions
+            .OrderByDescending(version =>
+                string.Equals(version.Version, table.DefaultVersion, StringComparison.OrdinalIgnoreCase))
+            .ToList();
 
         var projectLine = lines.FirstOrDefault(line =>
             line.StartsWith("Project(", StringComparison.Ordinal)
@@ -29,21 +41,10 @@ public static class SolutionGenerator
 
         var guid = guidMatches[^1].Groups[1].Value;
 
-        var solutionConfigurations = new List<string>
-        {
-            "Debug|Any CPU = Debug|Any CPU",
-            "Release|Any CPU = Release|Any CPU",
-        };
+        var solutionConfigurations = new List<string>();
+        var projectConfigurations = new List<string>();
 
-        var projectConfigurations = new List<string>
-        {
-            $"\t\t{{{guid}}}.Debug|Any CPU.ActiveCfg = {table.DefaultVersion}_DEBUG|Any CPU",
-            $"\t\t{{{guid}}}.Debug|Any CPU.Build.0 = {table.DefaultVersion}_DEBUG|Any CPU",
-            $"\t\t{{{guid}}}.Release|Any CPU.ActiveCfg = {table.DefaultVersion}|Any CPU",
-            $"\t\t{{{guid}}}.Release|Any CPU.Build.0 = {table.DefaultVersion}|Any CPU",
-        };
-
-        foreach (var version in table.Versions)
+        foreach (var version in versions)
         {
             solutionConfigurations.Add($"{version.Version}_DEBUG|Any CPU = {version.Version}_DEBUG|Any CPU");
             solutionConfigurations.Add($"{version.Version}|Any CPU = {version.Version}|Any CPU");

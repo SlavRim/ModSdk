@@ -9,7 +9,7 @@ multi-version RimWorld mods with
 As a global tool:
 
 ```powershell
-dotnet tool install -g SlavRim.ModTool --version 0.1.0
+dotnet tool install -g SlavRim.ModTool
 rim-mod-tool --help
 ```
 
@@ -17,7 +17,7 @@ As a local tool in a mod repository:
 
 ```powershell
 dotnet new tool-manifest
-dotnet tool install SlavRim.ModTool --version 0.1.0
+dotnet tool install SlavRim.ModTool
 dotnet tool run rim-mod-tool --help
 ```
 
@@ -34,6 +34,7 @@ Run `rim-mod-tool <command> --help` for details.
 
 ```text
 sync-versions [--check]
+update [--check] [--no-restore]
 add-version --version 1.8 --ref-package 1.8.5033 [--experimental] [--make-default]
 setup [--force] [--rimworld-dir PATH]...
 build [--release] [--version 1.7] [--deploy] [--local-refs]
@@ -45,3 +46,10 @@ package [--artifacts artifacts] [--output ExampleMod.zip]
 
 `rim-mod-tool` looks for the mod root by walking up to `versions.json`, so it can be run
 from the mod root or any subdirectory.
+
+`update` queries NuGet for the latest stable `SlavRim.ModSdk` and `SlavRim.ModTool`
+versions and updates `global.json` and the local tool manifest, creating them when
+missing. It does not downgrade a pin that is already newer than the latest published
+version.
+
+Use `update --check` in CI to fail when the pins are out of date.

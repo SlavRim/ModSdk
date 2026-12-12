@@ -19,11 +19,32 @@ public static class SyncVersionsCommand
         writer.Write(Path.Combine(repo.AssetsDir, "LoadFolders.xml"), LoadFoldersGenerator.Generate(table));
 
         var aboutPath = Path.Combine(repo.AssetsDir, "About", "About.xml");
-        writer.Write(aboutPath, AboutUpdater.Update(File.ReadAllText(aboutPath), table));
+        if (File.Exists(aboutPath))
+        {
+            writer.Write(aboutPath, AboutUpdater.Update(File.ReadAllText(aboutPath), table));
+        }
 
         writer.Write(repo.LaunchSettingsExampleFile, LaunchSettingsGenerator.Generate(table));
-        writer.Write(repo.SolutionFile, SolutionGenerator.Update(File.ReadAllText(repo.SolutionFile), table, repo.ProjectFile));
-        writer.Write(repo.ReadmeFile, ReadmeTableGenerator.Replace(File.ReadAllText(repo.ReadmeFile), table));
+
+        if (repo.SolutionFile is not null)
+        {
+            writer.Write(
+                repo.SolutionFile,
+                SolutionGenerator.Update(
+                    File.ReadAllText(repo.SolutionFile),
+                    table,
+                    repo.ProjectFile,
+                    repo.SolutionFile));
+        }
+
+        if (File.Exists(repo.ReadmeFile))
+        {
+            var readme = ReadmeTableGenerator.Replace(File.ReadAllText(repo.ReadmeFile), table);
+            if (readme is not null)
+            {
+                writer.Write(repo.ReadmeFile, readme);
+            }
+        }
 
         if (check)
         {

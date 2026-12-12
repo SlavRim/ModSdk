@@ -22,23 +22,20 @@
 
 	<!-- Visual Studio / Batch Build configurations are derived from versions.json. -->
 	<PropertyGroup Condition="'$(Configurations)' == ''">
-		<Configurations>Debug;Release;$(RimWorldVersions.Replace(';', '_DEBUG;'))_DEBUG;$(RimWorldVersions)</Configurations>
+		<Configurations>$(RimWorldVersions.Replace(';', '_DEBUG;'))_DEBUG;$(RimWorldVersions)</Configurations>
 	</PropertyGroup>
 
 	<PropertyGroup>
-		<Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
+		<Configuration Condition="'$(Configuration)' == ''">$(DefaultGameVersion)_DEBUG</Configuration>
 		<!-- Game-version configuration names are not valid C# symbols. -->
 		<DisableImplicitConfigurationDefines>true</DisableImplicitConfigurationDefines>
 	</PropertyGroup>
 
-	<!-- Configuration aliases: Debug/Release use the default game version. -->
+	<!-- Configuration determines the game version; _DEBUG enables debug output. -->
 	<PropertyGroup>
-		<IsDebugBuild Condition="'$(Configuration)' == 'Debug'">true</IsDebugBuild>
 		<IsDebugBuild Condition="$([System.String]::Copy('$(Configuration)').EndsWith('_DEBUG'))">true</IsDebugBuild>
 		<IsDebugBuild Condition="'$(IsDebugBuild)' == ''">false</IsDebugBuild>
 
-		<GameVersion Condition="'$(GameVersion)' == '' and '$(Configuration)' == 'Debug'">$(DefaultGameVersion)</GameVersion>
-		<GameVersion Condition="'$(GameVersion)' == '' and '$(Configuration)' == 'Release'">$(DefaultGameVersion)</GameVersion>
 		<GameVersion Condition="'$(GameVersion)' == '' and $([System.String]::Copy('$(Configuration)').StartsWith('1.'))">$(Configuration.Replace('_DEBUG', ''))</GameVersion>
 	</PropertyGroup>
 
@@ -151,9 +148,12 @@
 		<GameModAssembliesPath Condition="'$(GameModPath)' != ''">$(GameModPath)$(ModAssembliesFolder)</GameModAssembliesPath>
 	</PropertyGroup>
 
+	<!-- Publicized game assemblies are enabled by default for mod development. -->
 	<PropertyGroup>
 		<UseLocalGameAssemblies Condition="'$(UseLocalGameAssemblies)' == ''">false</UseLocalGameAssemblies>
-		<PublicizeGameAssemblies Condition="'$(PublicizeGameAssemblies)' == ''">false</PublicizeGameAssemblies>
+		<PublicizeGameAssemblies Condition="'$(PublicizeGameAssemblies)' == ''">true</PublicizeGameAssemblies>
+		<!-- Krafs.Publicizer sets this to false in its package props; override it here. -->
+		<PublicizerClearCacheOnClean>true</PublicizerClearCacheOnClean>
 		<Deploy Condition="'$(Deploy)' == ''">false</Deploy>
 		<CleanDeployedMod Condition="'$(CleanDeployedMod)' == ''">false</CleanDeployedMod>
 	</PropertyGroup>

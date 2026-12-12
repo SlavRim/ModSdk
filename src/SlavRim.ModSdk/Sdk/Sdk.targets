@@ -159,7 +159,6 @@
 	<Target Name="BatchBuild">
 		<ItemGroup>
 			<_BatchConfiguration Include="$(Configurations.Split(';'))" />
-			<_BatchConfiguration Remove="Debug;Release" />
 		</ItemGroup>
 
 		<MSBuild Projects="$(MSBuildProjectFullPath)"

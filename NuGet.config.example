@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+
+	<!--
+		Copy this file to NuGet.config (git-ignored) to test ExampleMod against
+		locally packed SDK and tool packages. Pack both projects with
+		-o artifacts/local-packages. Without NuGet.config, ExampleMod restores
+		from nuget.org.
+	-->
+	<packageSources>
+		<add key="local-packages" value="artifacts/local-packages" />
+	</packageSources>
+
+</configuration>

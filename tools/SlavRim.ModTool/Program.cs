@@ -18,6 +18,7 @@ try
     {
         "sync-versions" => SyncVersionsCommand.Run(repo, cli),
         "add-version" => AddVersionCommand.Run(repo, cli),
+        "update" => UpdateCommand.Run(repo, cli),
         "setup" => SetupCommand.Run(repo, cli),
         "build" => BuildCommand.Run(repo, cli),
         "dev" => DevCommand.Run(repo, cli),
@@ -46,6 +47,7 @@ static void PrintHelp()
     Console.WriteLine();
     Console.WriteLine("Commands:");
     Console.WriteLine("  sync-versions [--check]");
+    Console.WriteLine("  update [--check] [--no-restore] [--dotnet PATH]");
     Console.WriteLine("  add-version --version 1.8 --ref-package 1.8.5033 [--target-framework net10.0]");
     Console.WriteLine("              [--executable RimWorld.exe] [--managed-subdir PATH]");
     Console.WriteLine("              [--local-refs] [--experimental] [--make-default]");

@@ -20,13 +20,13 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Build SDK solution
-        run: dotnet build ModSDK.sln -c Release
+        run: dotnet build ModSDK.slnx -c Release
 
       - name: Resolve package version
         id: package
         shell: pwsh
         run: |
-          $version = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF.Substring(11) } else { '0.1.0' }
+          $version = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF.Substring(11) } else { '0.2.0' }
           "version=$version" >> $env:GITHUB_OUTPUT
 
       - name: Validate ExampleMod package pins
@@ -97,6 +97,10 @@ jobs:
         with:
           name: sdk-packages
           path: artifacts/local-packages
+
+      - name: Use local SDK package feed
+        shell: pwsh
+        run: Copy-Item NuGet.config.example NuGet.config
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4

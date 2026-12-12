@@ -218,9 +218,7 @@ public static class VerifyCommand
             }
 
             var configurationMatches =
-                configuration.StartsWith(version.Version, StringComparison.Ordinal)
-                || string.Equals(configuration, "Debug", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(configuration, "Release", StringComparison.OrdinalIgnoreCase);
+                configuration.StartsWith(version.Version, StringComparison.Ordinal);
 
             if (!configurationMatches)
             {

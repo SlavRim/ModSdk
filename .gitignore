@@ -6,6 +6,9 @@
 **/LocalPaths.props
 **/Properties/launchSettings.json
 
+### Optional local NuGet feed for testing SDK changes
+/NuGet.config
+
 ### Optional local .NET SDK
 **/.dotnet/
 
@@ -372,3 +375,4 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+.idea/.idea.ModSDK/.idea/

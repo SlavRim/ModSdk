@@ -9,7 +9,7 @@ public static class ReadmeTableGenerator
     private const string StartMarker = "<!-- VERSIONS:START -->";
     private const string EndMarker = "<!-- VERSIONS:END -->";
 
-    public static string Replace(string current, VersionTable table)
+    public static string? Replace(string current, VersionTable table)
     {
         var normalized = XmlIo.Normalize(current);
         var start = normalized.IndexOf(StartMarker, StringComparison.Ordinal);
@@ -17,8 +17,7 @@ public static class ReadmeTableGenerator
 
         if (start < 0 || end < start)
         {
-            throw new InvalidOperationException(
-                $"README.md is missing the {StartMarker} / {EndMarker} markers.");
+            return null;
         }
 
         var block = new StringBuilder();

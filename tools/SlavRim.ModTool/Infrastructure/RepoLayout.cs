@@ -4,7 +4,7 @@ namespace SlavRim.ModTool.Infrastructure;
 
 public sealed class RepoLayout
 {
-    private RepoLayout(string root, string projectFile, string solutionFile)
+    private RepoLayout(string root, string projectFile, string? solutionFile)
     {
         Root = root;
         ProjectFile = projectFile;
@@ -18,7 +18,7 @@ public sealed class RepoLayout
     public string Root { get; }
     public string VersionsFile => Path.Combine(Root, "versions.json");
     public string ReadmeFile => Path.Combine(Root, "README.md");
-    public string SolutionFile { get; }
+    public string? SolutionFile { get; }
     public string ProjectFile { get; }
     public string ModName { get; }
     public string AssemblyName { get; }
@@ -48,13 +48,16 @@ public sealed class RepoLayout
             throw new InvalidOperationException($"Expected exactly one .csproj in {Path.Combine(root, "src")}, found {projects.Length}.");
         }
 
-        var solutions = Directory.GetFiles(root, "*.sln", SearchOption.TopDirectoryOnly);
-        if (solutions.Length != 1)
+        var solutions = Directory.GetFiles(root, "*.sln", SearchOption.TopDirectoryOnly)
+            .Concat(Directory.GetFiles(root, "*.slnx", SearchOption.TopDirectoryOnly))
+            .ToArray();
+
+        if (solutions.Length > 1)
         {
-            throw new InvalidOperationException($"Expected exactly one .sln in {root}, found {solutions.Length}.");
+            throw new InvalidOperationException($"Expected at most one .sln or .slnx in {root}, found {solutions.Length}.");
         }
 
-        return new RepoLayout(root, projects[0], solutions[0]);
+        return new RepoLayout(root, projects[0], solutions.FirstOrDefault());
     }
 
     public string VersionOutputDir(string version) => Path.Combine(ModOutputDir, version);
@@ -67,8 +70,7 @@ public sealed class RepoLayout
             var directory = new DirectoryInfo(start);
             while (directory is not null)
             {
-                if (File.Exists(Path.Combine(directory.FullName, "versions.json"))
-                    || File.Exists(Path.Combine(directory.FullName, "ExampleMod.sln")))
+                if (File.Exists(Path.Combine(directory.FullName, "versions.json")))
                 {
                     return directory.FullName;
                 }
