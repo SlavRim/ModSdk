@@ -66,7 +66,7 @@ When building the solution directly, pass the configuration explicitly:
 dotnet build ExampleMod.slnx -c 1.7_DEBUG
 ```
 
-To discover the installed game and generate local paths / Visual Studio profiles:
+To discover the installed game and generate local paths / IDE launch profiles:
 
 ```powershell
 dotnet tool run rim-mod-tool setup
@@ -99,9 +99,11 @@ dotnet tool run rim-mod-tool verify --version 1.7 --no-build
 dotnet tool run rim-mod-tool update                            # update SDK/tool pins to latest NuGet versions
 ```
 
-`dev` automatically uses local game assemblies where supported. For 1.7, the game
-root is used as the local assemblies directory. Use `--nuget-refs` to force NuGet
-reference assemblies instead.
+`dev` builds and deploys the selected version's `_DEBUG` configuration by default;
+pass `--release` for a release build. It works on Windows, macOS, and Linux, and
+automatically uses local game assemblies where supported. For 1.7, the game root is
+used as the local assemblies directory. Use `--nuget-refs` to force NuGet reference
+assemblies instead.
 
 `build` uses NuGet reference assemblies by default so it works without an installed
 game. Pass `--local-refs` to compile against the installed game. Reference assemblies
@@ -174,8 +176,10 @@ Paths are resolved in this order:
 Deployment refuses to copy a build into a game directory whose `Version.txt` does
 not match the selected game version.
 
-`dotnet tool run rim-mod-tool setup` writes both `LocalPaths.props` and `src/Properties/launchSettings.json`
-(git-ignored), or edit `LocalPaths.props.example` by hand.
+`dotnet tool run rim-mod-tool setup` writes both `LocalPaths.props` and
+`src/Properties/launchSettings.json` (git-ignored), with profiles that run
+`rim-mod-tool dev` for the installed game versions. Re-run setup to refresh the
+profiles, or edit `LocalPaths.props.example` by hand.
 
 ## Output layout
 
@@ -228,7 +232,6 @@ The same values are embedded as `AssemblyMetadataAttribute`s and read by
 - `ExampleMod.slnx` configurations
 - `Assets/LoadFolders.xml`
 - `Assets/About/About.xml` `supportedVersions`
-- `src/Properties/launchSettings.example.json`
 - the table above
 
 Do not edit generated files by hand. Run:

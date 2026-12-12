@@ -68,7 +68,6 @@ The tool regenerates:
 - `Assets/LoadFolders.xml`
 - `Assets/About/About.xml` `supportedVersions`
 - `ExampleMod.slnx` configurations
-- `src/Properties/launchSettings.example.json`
 - the version table in `README.md`
 
 Do not edit generated files by hand. Remove a version by deleting its
@@ -113,5 +112,6 @@ and `DEBUG` for `_DEBUG` configurations.
 - Game assemblies are publicized by default with `Krafs.Publicizer`. Disable with
   `-p:PublicizeGameAssemblies=false`.
 - `rim-mod-tool setup` writes `LocalPaths.props` and
-  `src/Properties/launchSettings.json`; both are git-ignored.
+  `src/Properties/launchSettings.json`; both are git-ignored. The launch profiles
+  run `rim-mod-tool dev` for the installed game versions.
 - Run `rim-mod-tool verify` before considering a change complete.

@@ -24,8 +24,6 @@ public static class SyncVersionsCommand
             writer.Write(aboutPath, AboutUpdater.Update(File.ReadAllText(aboutPath), table));
         }
 
-        writer.Write(repo.LaunchSettingsExampleFile, LaunchSettingsGenerator.Generate(table));
-
         if (repo.SolutionFile is not null)
         {
             writer.Write(

@@ -1,4 +1,4 @@
-using System.Text.Json;
+using SlavRim.ModTool.Generation;
 using SlavRim.ModTool.Infrastructure;
 using SlavRim.ModTool.Models;
 
@@ -6,12 +6,6 @@ namespace SlavRim.ModTool.Commands;
 
 public static class SetupCommand
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true,
-    };
-
     public static int Run(RepoLayout repo, CommandLine cli)
     {
         var table = VersionTableStore.Load(repo.VersionsFile);
@@ -45,6 +39,7 @@ public static class SetupCommand
         {
             Console.WriteLine("LocalPaths.props already exists; not overwriting it.");
             PrintDetected(ordered);
+            WriteLaunchSettings(repo, table);
             Console.WriteLine("Re-run with --force to replace LocalPaths.props.");
             return 0;
         }
@@ -58,10 +53,7 @@ public static class SetupCommand
         LocalPaths.Write(repo.LocalPathsFile, ordered);
         Console.WriteLine($"Wrote {repo.LocalPathsFile}");
 
-        if (OperatingSystem.IsWindows())
-        {
-            WriteLaunchSettings(repo, table, installs);
-        }
+        WriteLaunchSettings(repo, table);
 
         PrintDetected(ordered);
 
@@ -78,44 +70,12 @@ public static class SetupCommand
         return 0;
     }
 
-    private static void WriteLaunchSettings(
-        RepoLayout repo,
-        VersionTable table,
-        IReadOnlyDictionary<string, string> installs)
+    private static void WriteLaunchSettings(RepoLayout repo, VersionTable table)
     {
-        var profiles = new Dictionary<string, object>(StringComparer.Ordinal);
-        foreach (var version in table.Versions)
+        if (LaunchSettingsWriter.WriteFromLocalPaths(repo, table))
         {
-            if (!installs.TryGetValue(version.Version, out var directory))
-            {
-                continue;
-            }
-
-            var executable = GamePaths.ResolveExecutable(version, directory);
-            if (executable is null)
-            {
-                continue;
-            }
-
-            profiles[$"RimWorld {version.Version}"] = new
-            {
-                commandName = "Executable",
-                executablePath = executable,
-                commandLineArgs = "-quicktest",
-            };
+            Console.WriteLine($"Wrote {repo.LaunchSettingsFile}");
         }
-
-        if (profiles.Count == 0)
-        {
-            return;
-        }
-
-        var path = Path.Combine(repo.Root, "src", "Properties", "launchSettings.json");
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(
-            path,
-            JsonSerializer.Serialize(new { profiles }, JsonOptions) + Environment.NewLine);
-        Console.WriteLine($"Wrote {path}");
     }
 
     private static void PrintDetected(IReadOnlyList<(string Version, string Directory)> installs)

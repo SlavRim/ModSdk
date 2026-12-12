@@ -26,7 +26,7 @@ public sealed class RepoLayout
     public string BuildDir => Path.Combine(Root, "build");
     public string ModOutputDir => Path.Combine(BuildDir, ModName);
     public string LocalPathsFile => Path.Combine(Root, "LocalPaths.props");
-    public string LaunchSettingsExampleFile => Path.Combine(Root, "src", "Properties", "launchSettings.example.json");
+    public string LaunchSettingsFile => Path.Combine(Root, "src", "Properties", "launchSettings.json");
     public string GeneratedDir => Path.Combine(Root, "Generated");
     public string VersionsPropsFile => Path.Combine(GeneratedDir, "Versions.g.props");
     public string VersionSelectionFile => Path.Combine(GeneratedDir, "VersionSelection.g.props");

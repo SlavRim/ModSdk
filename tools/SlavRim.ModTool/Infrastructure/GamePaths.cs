@@ -19,7 +19,7 @@ public static class GamePaths
 
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         return OperatingSystem.IsMacOS()
-            ? Path.Combine(home, "Library", "Logs", "Unity", "Player.log")
+            ? Path.Combine(home, "Library", "Logs", "Ludeon Studios", "RimWorld by Ludeon Studios", "Player.log")
             : Path.Combine(home, ".config", "unity3d", "Ludeon Studios", "RimWorld by Ludeon Studios", "Player.log");
     }
 

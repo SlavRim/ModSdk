@@ -193,7 +193,6 @@ Do the migration on a branch:
 - `Assets/LoadFolders.xml`
 - `Assets/About/About.xml` `supportedVersions`
 - solution configurations
-- `src/Properties/launchSettings.example.json`
 - the README version table, only when the VERSIONS markers exist
 
 Do not hand-edit these after migration; change `versions.json` and run
@@ -268,7 +267,6 @@ The tool generates:
 - `ExampleMod.slnx` configurations
 - `Assets/LoadFolders.xml`
 - `Assets/About/About.xml` `supportedVersions`
-- `src/Properties/launchSettings.example.json`
 - the version table in the mod README
 
 Optional inputs are updated only when present: `README.md` (when it contains the

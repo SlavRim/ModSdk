@@ -47,6 +47,12 @@ package [--artifacts artifacts] [--output ExampleMod.zip]
 `rim-mod-tool` looks for the mod root by walking up to `versions.json`, so it can be run
 from the mod root or any subdirectory.
 
+`setup` writes `src/Properties/launchSettings.json` with profiles that run `dev`
+for the installed game versions. The file is git-ignored local configuration.
+
+`dev` builds the selected version's `_DEBUG` configuration by default; pass
+`--release` to use the release configuration.
+
 `update` queries NuGet for the latest stable `SlavRim.ModSdk` and `SlavRim.ModTool`
 versions and updates `global.json` and the local tool manifest, creating them when
 missing. It does not downgrade a pin that is already newer than the latest published
