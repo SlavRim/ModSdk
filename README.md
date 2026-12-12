@@ -163,14 +163,7 @@ Run the tool from the SDK root against a mod:
 dotnet run --project tools/SlavRim.ModTool -- sync-versions --root ExampleMod
 ```
 
-Inside `ExampleMod`, use its wrappers:
-
-```powershell
-cd ExampleMod
-.\rim-mod-tool.cmd sync-versions
-```
-
-Or install the packaged tool:
+Install the packaged tool:
 
 ```powershell
 dotnet tool install -g SlavRim.ModTool --add-source artifacts/packages
