@@ -28,7 +28,8 @@ public static class LocalPaths
                         new XElement(
                             "PropertyGroup",
                             new XElement("RimWorldDir", directory),
-                            new XElement("GameDir", directory)));
+                            new XElement("GameDir", directory),
+                            new XElement("UseLocalGameAssemblies", "true")));
                 })));
 
         var document = new XDocument(new XDeclaration("1.0", "utf-8", null), root);

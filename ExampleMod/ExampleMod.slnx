@@ -17,6 +17,7 @@
 		<File Path=".gitignore" />
 		<File Path="AGENTS.md" />
 		<File Path="global.json" />
+		<File Path="LocalPaths.props" />
 		<File Path="versions.json" />
 	</Folder>
 	<Project Path="src/ExampleMod.csproj" />

@@ -41,6 +41,7 @@
 			<PropertyGroup>
 				<RimWorldDir>C:\Program Files (x86)\Steam\steamapps\common\RimWorld\</RimWorldDir>
 				<GameDir>C:\Program Files (x86)\Steam\steamapps\common\RimWorld\</GameDir>
+				<UseLocalGameAssemblies>true</UseLocalGameAssemblies>
 			</PropertyGroup>
 		</When>
 		<!-- Mirror each additional RimWorldInstall item with a matching When block. -->
@@ -50,6 +51,7 @@
 	<PropertyGroup>
 		<RimWorldDir>D:\Steam\steamapps\common\RimWorld\</RimWorldDir>
 		<GameDir>D:\Steam\steamapps\common\RimWorld\</GameDir>
+		<UseLocalGameAssemblies>true</UseLocalGameAssemblies>
 	</PropertyGroup>
 	-->
 

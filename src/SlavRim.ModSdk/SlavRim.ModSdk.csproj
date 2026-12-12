@@ -3,7 +3,7 @@
 	<PropertyGroup>
 		<TargetFramework>net10.0</TargetFramework>
 		<PackageId>SlavRim.ModSdk</PackageId>
-		<Version>0.2.2</Version>
+		<Version>0.2.3</Version>
 		<Authors>SlavRim</Authors>
 		<Description>MSBuild SDK for building multi-version RimWorld mods.</Description>
 		<PackageTags>rimworld;mod;msbuild;sdk</PackageTags>

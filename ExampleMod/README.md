@@ -103,6 +103,10 @@ dotnet tool run rim-mod-tool update                            # update SDK/tool
 root is used as the local assemblies directory. Use `--nuget-refs` to force NuGet
 reference assemblies instead.
 
+`build` uses NuGet reference assemblies by default so it works without an installed
+game. Pass `--local-refs` to compile against the installed game. Reference assemblies
+contain no method bodies; local game assemblies do.
+
 The examples use `dotnet tool run rim-mod-tool` for the pinned local tool. If you
 install the tool globally, use `rim-mod-tool` directly.
 
@@ -156,6 +160,9 @@ Or copy `LocalPaths.props.example` to `LocalPaths.props` and edit it manually:
 - `GameDir` is used for deployment and defaults to `RimWorldDir` when omitted.
 - For 1.7+, point at the game root (the folder containing `RimWorld.exe` and
   `Assembly-CSharp.dll`); the managed subdirectory is empty.
+- The generated `Choose` blocks set `UseLocalGameAssemblies=true`, so IDE builds use
+  local game assemblies. `rim-mod-tool build` still defaults to NuGet; use
+  `--local-refs` to force local references.
 
 Paths are resolved in this order:
 
