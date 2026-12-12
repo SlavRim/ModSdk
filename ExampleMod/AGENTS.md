@@ -40,6 +40,7 @@ rim-mod-tool build --version 1.7         # build one game version
 rim-mod-tool dev --version 1.7           # build, deploy, launch, tail Player.log
 rim-mod-tool verify                      # build all versions and validate the output
 rim-mod-tool verify --version 1.7 --no-build
+rim-mod-tool verify --release
 rim-mod-tool package                     # package built versions into a universal zip
 rim-mod-tool update                      # update SDK/tool pins to latest NuGet versions
 rim-mod-tool update --check              # fail when pins are out of date

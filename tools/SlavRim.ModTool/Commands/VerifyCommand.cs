@@ -17,6 +17,7 @@ public static class VerifyCommand
         var release = cli.Has("release");
         var noBuild = cli.Has("no-build");
         var localRefs = cli.Has("local-refs");
+        var allowExperimental = cli.Has("allow-experimental");
 
         var errors = new List<string>();
 
@@ -145,14 +146,40 @@ public static class VerifyCommand
         }
 
         Console.WriteLine();
-        if (errors.Count > 0)
+        var fatalErrors = allowExperimental
+            ? errors.Where(error => !IsExperimentalError(error, versions)).ToList()
+            : errors;
+
+        if (fatalErrors.Count > 0)
         {
-            Console.WriteLine($"{errors.Count} check(s) failed.");
+            Console.WriteLine($"{fatalErrors.Count} check(s) failed.");
             return 1;
+        }
+
+        if (allowExperimental && fatalErrors.Count < errors.Count)
+        {
+            Console.WriteLine("Experimental failures were ignored.");
+            Console.WriteLine(
+                $"All required checks passed for: {string.Join(", ", versions.Where(version => !version.Experimental).Select(version => version.Version))}");
+            return 0;
         }
 
         Console.WriteLine($"All checks passed for: {string.Join(", ", versions.Select(version => version.Version))}");
         return 0;
+    }
+
+    private static bool IsExperimentalError(string error, IReadOnlyList<VersionDefinition> versions)
+    {
+        foreach (var version in versions.Where(version => version.Experimental))
+        {
+            if (error.StartsWith($"{version.Version}:", StringComparison.Ordinal)
+                || error.StartsWith($"LoadFolders v{version.Version} ", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static IEnumerable<string> VerifyVersion(RepoLayout repo, VersionDefinition version, string modRoot)

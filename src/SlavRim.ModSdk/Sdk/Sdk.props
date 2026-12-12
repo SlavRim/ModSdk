@@ -134,11 +134,11 @@
 		<GameDir>$(RimWorldDir)</GameDir>
 	</PropertyGroup>
 
-	<!-- Managed assemblies for versions that still ship a Mono/Unity runtime. -->
+	<!-- Local game assemblies. An empty managedSubdir means the game root (1.7+). -->
 	<PropertyGroup>
 		<RimWorldManagedSubdir Condition="'$(RimWorldManagedSubdir)' != '' and $([MSBuild]::IsOSPlatform('Linux'))">RimWorldLinux_Data/Managed</RimWorldManagedSubdir>
 		<RimWorldManagedSubdir Condition="'$(RimWorldManagedSubdir)' != '' and $([MSBuild]::IsOSPlatform('OSX'))">Contents/Resources/Data/Managed</RimWorldManagedSubdir>
-		<RimWorldAssembliesDir Condition="'$(RimWorldDir)' != '' and '$(RimWorldManagedSubdir)' != ''">$([MSBuild]::EnsureTrailingSlash('$([System.IO.Path]::Combine('$(RimWorldDir)', '$(RimWorldManagedSubdir)'))'))</RimWorldAssembliesDir>
+		<RimWorldAssembliesDir Condition="'$(RimWorldDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$([System.IO.Path]::Combine('$(RimWorldDir)', '$(RimWorldManagedSubdir)'))'))</RimWorldAssembliesDir>
 	</PropertyGroup>
 
 	<!-- Deployment paths. -->
@@ -198,6 +198,7 @@
 	<PropertyGroup>
 		<RimWorldRefSource Condition="'$(UseLocalGameAssemblies)' == 'true' and '$(RimWorldLocalRefsSupported)' == 'true' and '$(RimWorldAssembliesDir)' != ''">local game assemblies</RimWorldRefSource>
 		<RimWorldRefSource Condition="'$(RimWorldRefSource)' == ''">NuGet Krafs.Rimworld.Ref $(RimWorldRefVersion)</RimWorldRefSource>
+		<MSBuildWarningsAsMessages Condition="'$(UseLocalGameAssemblies)' == 'true' and '$(RimWorldLocalRefsSupported)' == 'true' and '$(RimWorldAssembliesDir)' != ''">$(MSBuildWarningsAsMessages);MSB3246</MSBuildWarningsAsMessages>
 	</PropertyGroup>
 
 	<ItemGroup>

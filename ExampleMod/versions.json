@@ -43,8 +43,8 @@
       "refPackage": "1.7.5028",
       "executable": "RimWorld.exe",
       "managedSubdir": "",
-      "localRefsSupported": false,
-      "experimental": true
+      "localRefsSupported": true,
+      "experimental": false
     }
   ]
 }

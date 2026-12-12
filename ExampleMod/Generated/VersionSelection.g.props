@@ -44,7 +44,7 @@
 				<RimWorldRefVersion>1.7.5028</RimWorldRefVersion>
 				<RimWorldExecutable>RimWorld.exe</RimWorldExecutable>
 				<RimWorldManagedSubdir></RimWorldManagedSubdir>
-				<RimWorldLocalRefsSupported>false</RimWorldLocalRefsSupported>
+				<RimWorldLocalRefsSupported>true</RimWorldLocalRefsSupported>
 			</PropertyGroup>
 		</When>
 	</Choose>

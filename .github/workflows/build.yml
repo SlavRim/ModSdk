@@ -22,11 +22,14 @@ jobs:
       - name: Build SDK solution
         run: dotnet build ModSDK.slnx -c Release
 
+      - name: Check generated example files
+        run: dotnet run -c Release --no-build --project tools/SlavRim.ModTool/SlavRim.ModTool.csproj -- sync-versions --check --root ExampleMod
+
       - name: Resolve package version
         id: package
         shell: pwsh
         run: |
-          $version = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF.Substring(11) } else { '0.2.1' }
+          $version = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF.Substring(11) } else { '0.2.2' }
           "version=$version" >> $env:GITHUB_OUTPUT
 
       - name: Validate ExampleMod package pins
@@ -58,37 +61,10 @@ jobs:
           path: artifacts/packages/*.nupkg
           if-no-files-found: error
 
-  metadata:
-    name: Version metadata
-    runs-on: windows-latest
-    outputs:
-      matrix: ${{ steps.versions.outputs.matrix }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-
-      - name: Build mod tool
-        run: dotnet build tools/SlavRim.ModTool/SlavRim.ModTool.csproj -v:q
-
-      - name: Check generated example files
-        run: dotnet run --no-build --project tools/SlavRim.ModTool/SlavRim.ModTool.csproj -- sync-versions --check --root ExampleMod
-
-      - name: Read example matrix
-        id: versions
-        run: dotnet run --no-build --project tools/SlavRim.ModTool/SlavRim.ModTool.csproj -- matrix --root ExampleMod --github-output
-
   example:
-    name: ExampleMod ${{ matrix.version }}
-    needs: [ metadata, sdk ]
+    name: Build and verify ExampleMod
+    needs: sdk
     runs-on: windows-latest
-    continue-on-error: ${{ matrix.experimental }}
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.metadata.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
 
@@ -107,40 +83,11 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Build ExampleMod
-        run: dotnet build ExampleMod/src/ExampleMod.csproj -c ${{ matrix.version }} -p:Deploy=false -p:UseLocalGameAssemblies=false
-
-      - name: Verify ExampleMod output
-        if: success()
-        run: dotnet run --project tools/SlavRim.ModTool/SlavRim.ModTool.csproj -- verify --root ExampleMod --version ${{ matrix.version }} --no-build
-
-      - name: Upload ExampleMod version
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: mod-${{ matrix.version }}
-          path: ExampleMod/build/ExampleMod/${{ matrix.version }}
-          if-no-files-found: error
-
-  package:
-    name: Package ExampleMod
-    needs: example
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: mod-*
-          path: artifacts
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
+      - name: Build and verify all game versions
+        run: dotnet run --project tools/SlavRim.ModTool/SlavRim.ModTool.csproj -- verify --root ExampleMod --release
 
       - name: Package universal ExampleMod
-        run: dotnet run --project tools/SlavRim.ModTool/SlavRim.ModTool.csproj -- package --root ExampleMod --artifacts ../artifacts --output ../ExampleMod.zip
+        run: dotnet run --project tools/SlavRim.ModTool/SlavRim.ModTool.csproj -- package --root ExampleMod --artifacts build/ExampleMod --output ../ExampleMod.zip
 
       - name: Upload ExampleMod zip
         uses: actions/upload-artifact@v4
@@ -152,7 +99,7 @@ jobs:
   release:
     name: Release
     if: startsWith(github.ref, 'refs/tags/')
-    needs: [ sdk, package ]
+    needs: [ sdk, example ]
     runs-on: windows-latest
     permissions:
       contents: write

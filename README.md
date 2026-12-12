@@ -192,7 +192,7 @@ add-version --version 1.8 --ref-package 1.8.5033 [--experimental] [--make-defaul
 setup [--force] [--rimworld-dir PATH]...
 build [--release] [--version 1.7] [--deploy] [--local-refs]
 dev [--version 1.7] [--release] [--no-deploy] [--no-launch] [--no-tail]
-verify [--version 1.7] [--no-build] [--release]
+verify [--version 1.7] [--no-build] [--release] [--allow-experimental]
 matrix [--github-output]
 package [--artifacts artifacts] [--output ExampleMod.zip]
 ```

@@ -83,12 +83,11 @@ On Unix use `./rim-mod-tool setup`.
 | `1.4` / `1.4_DEBUG` | 1.4 | `net48` | `Krafs.Rimworld.Ref 1.4.3901` |
 | `1.5` / `1.5_DEBUG` | 1.5 | `net48` | `Krafs.Rimworld.Ref 1.5.4409` |
 | `1.6` / `1.6_DEBUG` | 1.6 | `net48` | `Krafs.Rimworld.Ref 1.6.4871` |
-| `1.7` / `1.7_DEBUG` | 1.7 (experimental) | `net10.0` | `Krafs.Rimworld.Ref 1.7.5028` |
+| `1.7` / `1.7_DEBUG` | 1.7 | `net10.0` | `Krafs.Rimworld.Ref 1.7.5028` |
 <!-- VERSIONS:END -->
 
-1.7 is **experimental**: the game moved to a .NET 10 runtime (WaylithCLR), and the
-1.7 reference packages are still marked unstable. Treat that build as optional until
-the reference packages stabilize.
+1.7 targets the .NET 10 runtime (WaylithCLR). Its assemblies live in the game root
+rather than a `Managed` subfolder.
 
 ## Daily development
 
@@ -104,9 +103,9 @@ the reference packages stabilize.
 
 On Unix, use `./rim-mod-tool` instead of `.\rim-mod-tool.cmd`.
 
-`dev` automatically uses local game assemblies where supported. 1.7 uses the
-NuGet reference assemblies because the game now loads a curated set of .NET 10
-assemblies.
+`dev` automatically uses local game assemblies where supported. For 1.7, the game
+root is used as the local assemblies directory. Use `--nuget-refs` to force NuGet
+reference assemblies instead.
 
 The wrappers restore the pinned tool from `.config/dotnet-tools.json` and then run
 `rim-mod-tool`. If you prefer a global installation, use `dotnet tool install -g
@@ -166,7 +165,7 @@ The same values are embedded as `AssemblyMetadataAttribute`s and read by
 - `targetFramework` (`net48` or `net10.0`)
 - `refPackage` (`Krafs.Rimworld.Ref` version)
 - `executable`
-- `managedSubdir` (empty for 1.7+)
+- `managedSubdir` (empty means the game root, as used by 1.7+)
 - `localRefsSupported`
 - `experimental`
 

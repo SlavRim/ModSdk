@@ -54,7 +54,7 @@ static void PrintHelp()
     Console.WriteLine("  setup [--force] [--rimworld-dir PATH]...");
     Console.WriteLine("  build [--version 1.7] [--release] [--deploy] [--local-refs] [--dotnet PATH]");
     Console.WriteLine("  dev [--version 1.7] [--release] [--no-deploy] [--no-launch] [--no-tail] [--nuget-refs]");
-    Console.WriteLine("  verify [--version 1.7] [--no-build] [--release] [--local-refs] [--dotnet PATH]");
+    Console.WriteLine("  verify [--version 1.7] [--no-build] [--release] [--allow-experimental] [--local-refs] [--dotnet PATH]");
     Console.WriteLine("  matrix");
     Console.WriteLine("  package [--artifacts artifacts] [--output ExampleMod.zip]");
 }

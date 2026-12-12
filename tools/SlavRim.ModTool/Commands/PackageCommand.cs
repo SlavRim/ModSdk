@@ -33,6 +33,11 @@ public static class PackageCommand
                 var source = Path.Combine(artifacts, $"mod-{version.Version}");
                 if (!Directory.Exists(source))
                 {
+                    source = Path.Combine(artifacts, version.Version);
+                }
+
+                if (!Directory.Exists(source))
+                {
                     Console.Error.WriteLine($"warning: no artifact for game {version.Version}");
                     continue;
                 }
