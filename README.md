@@ -212,13 +212,73 @@ assembles a universal `ExampleMod.zip`.
 
 ## Release
 
-Pushing a tag such as `v0.2.0` runs the full build, packs `SlavRim.ModSdk` and
-`SlavRim.ModTool`, publishes both to nuget.org with Trusted Publishing, and creates
-the GitHub release.
+The release workflow is tag-driven. Use a version like `X.Y.Z`:
 
-Requirements:
+```powershell
+# Example: X.Y.Z = 0.2.1
+```
+
+### 1. Update the version
+
+Update the SDK and tool together:
+
+- `src/SlavRim.ModSdk/SlavRim.ModSdk.csproj`
+- `tools/SlavRim.ModTool/SlavRim.ModTool.csproj`
+
+Update the example pins, which the release workflow validates:
+
+- `ExampleMod/global.json` → `SlavRim.ModSdk`
+- `ExampleMod/.config/dotnet-tools.json` → `SlavRim.ModTool`
+
+Update the non-tag fallback version in `.github/workflows/build.yml` to the new
+version:
+
+```powershell
+'X.Y.Z'
+```
+
+`rim-mod-tool update` only sees versions already published to NuGet, so update
+these pins manually before the first publication of a new version.
+
+### 2. Verify before tagging
+
+```powershell
+dotnet build ModSDK.slnx -c Release
+dotnet run --project tools/SlavRim.ModTool -- sync-versions --check --root ExampleMod
+```
+
+To test ExampleMod against the unpublished packages, use the local feed:
+
+```powershell
+Copy-Item NuGet.config.example NuGet.config
+dotnet pack src/SlavRim.ModSdk/SlavRim.ModSdk.csproj -c Release -o artifacts/local-packages
+dotnet pack tools/SlavRim.ModTool/SlavRim.ModTool.csproj -c Release -o artifacts/local-packages
+dotnet build ExampleMod/src/ExampleMod.csproj -c 1.7_DEBUG
+dotnet run --project tools/SlavRim.ModTool -- verify --root ExampleMod --version 1.7 --no-build
+Remove-Item NuGet.config
+```
+
+### 3. Commit and tag
+
+```powershell
+git add -A
+git commit -m "Release X.Y.Z"
+git push origin main
+
+git tag "vX.Y.Z"
+git push origin "vX.Y.Z"
+```
+
+Pushing the tag runs the full build, packs `SlavRim.ModSdk` and `SlavRim.ModTool`
+using the tag version, publishes both to nuget.org with Trusted Publishing, and
+creates the GitHub release.
+
+### Requirements
 
 - nuget.org Trusted Publishing policy for `SlavRim/ModSdk` and `build.yml`.
 - GitHub Actions secret `NUGET_USER` containing the nuget.org profile name.
-- The package versions in `ExampleMod/global.json` and
+- The SDK/tool versions in `ExampleMod/global.json` and
   `ExampleMod/.config/dotnet-tools.json` must match the tag version.
+
+NuGet versions are immutable. If a release is broken, publish a new version rather
+than trying to replace the existing one.

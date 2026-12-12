@@ -1,5 +1,0 @@
-#!/usr/bin/env bash
-set -e
-cd "$(dirname "$0")"
-dotnet tool restore >/dev/null
-exec dotnet tool run rim-mod-tool -- "$@"

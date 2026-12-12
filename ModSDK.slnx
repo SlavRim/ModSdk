@@ -1,4 +1,12 @@
 <Solution>
+	<Folder Name="/Solution items/">
+		<File Path=".github/workflows/build.yml" />
+		<File Path=".gitignore" />
+		<File Path="global.json" />
+		<File Path="LICENSE" />
+		<File Path="NuGet.config.example" />
+		<File Path="README.md" />
+	</Folder>
 	<Folder Name="/src/">
 		<Project Path="src/SlavRim.ModSdk/SlavRim.ModSdk.csproj" />
 	</Folder>
