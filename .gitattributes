@@ -64,6 +64,3 @@
 #*.PDF   diff=astextplain
 #*.rtf   diff=astextplain
 #*.RTF   diff=astextplain
-
-# Bash launcher for the C# tool.
-rim-mod-tool text eol=lf

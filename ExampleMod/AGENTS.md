@@ -10,24 +10,21 @@ The CLI is pinned in `.config/dotnet-tools.json` and restored with:
 dotnet tool restore
 ```
 
-Use the wrapper for the current platform:
+Run the local tool with:
 
 ```powershell
-.\rim-mod-tool.cmd <command>
+dotnet tool run rim-mod-tool <command>
 ```
 
-On Unix:
-
-```bash
-./rim-mod-tool <command>
-```
-
-The wrapper runs `dotnet tool run rim-mod-tool`. A global install is also fine:
+A global install is also fine:
 
 ```powershell
 dotnet tool install -g SlavRim.ModTool
 rim-mod-tool <command>
 ```
+
+The command examples below use `rim-mod-tool`; with the local tool, prefix them with
+`dotnet tool run`.
 
 ## Common commands
 

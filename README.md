@@ -105,8 +105,8 @@ dotnet pack tools/SlavRim.ModTool/SlavRim.ModTool.csproj -c Release -o artifacts
 ## ExampleMod
 
 `ExampleMod` is the standalone consumer template. It has its own `global.json`,
-`.config/dotnet-tools.json`, solution, and wrappers; it does not import anything from
-this repository's source tree.
+`.config/dotnet-tools.json`, and solution; it does not import anything from this
+repository's source tree.
 
 It pins the published packages:
 
@@ -189,8 +189,6 @@ verify [--version 1.7] [--no-build] [--release] [--allow-experimental]
 matrix [--github-output]
 package [--artifacts artifacts] [--output ExampleMod.zip]
 ```
-
-`ExampleMod` also has `rim-mod-tool.cmd` (Windows) and `./rim-mod-tool` (Unix) wrappers.
 
 ## ExampleMod
 

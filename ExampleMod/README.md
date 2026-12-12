@@ -69,10 +69,8 @@ dotnet build ExampleMod.slnx -c 1.7_DEBUG
 To discover the installed game and generate local paths / Visual Studio profiles:
 
 ```powershell
-.\rim-mod-tool.cmd setup
+dotnet tool run rim-mod-tool setup
 ```
-
-On Unix use `./rim-mod-tool setup`.
 
 ## Supported versions
 
@@ -92,39 +90,84 @@ rather than a `Managed` subfolder.
 ## Daily development
 
 ```powershell
-.\rim-mod-tool.cmd dev --version 1.7                 # build, deploy, launch, tail Player.log
-.\rim-mod-tool.cmd dev --version 1.7 --no-launch --no-tail
-.\rim-mod-tool.cmd build                             # build every supported version (Debug)
-.\rim-mod-tool.cmd build --release                   # build every supported version (Release)
-.\rim-mod-tool.cmd verify                            # build all versions and validate output
-.\rim-mod-tool.cmd verify --version 1.7 --no-build
-.\rim-mod-tool.cmd update                            # update SDK/tool pins to latest NuGet versions
+dotnet tool run rim-mod-tool dev --version 1.7                 # build, deploy, launch, tail Player.log
+dotnet tool run rim-mod-tool dev --version 1.7 --no-launch --no-tail
+dotnet tool run rim-mod-tool build                             # build every supported version (Debug)
+dotnet tool run rim-mod-tool build --release                   # build every supported version (Release)
+dotnet tool run rim-mod-tool verify                            # build all versions and validate output
+dotnet tool run rim-mod-tool verify --version 1.7 --no-build
+dotnet tool run rim-mod-tool update                            # update SDK/tool pins to latest NuGet versions
 ```
-
-On Unix, use `./rim-mod-tool` instead of `.\rim-mod-tool.cmd`.
 
 `dev` automatically uses local game assemblies where supported. For 1.7, the game
 root is used as the local assemblies directory. Use `--nuget-refs` to force NuGet
 reference assemblies instead.
 
-The wrappers restore the pinned tool from `.config/dotnet-tools.json` and then run
-`rim-mod-tool`. If you prefer a global installation, use `dotnet tool install -g
-SlavRim.ModTool` and run `rim-mod-tool` directly.
+The examples use `dotnet tool run rim-mod-tool` for the pinned local tool. If you
+install the tool globally, use `rim-mod-tool` directly.
 
 ## Paths and precedence
 
+`LocalPaths.props` is a git-ignored file in the mod root. It tells the SDK and CLI
+where your local RimWorld installs are.
+
+Generate it automatically:
+
+```powershell
+dotnet tool run rim-mod-tool setup
+```
+
+Or copy `LocalPaths.props.example` to `LocalPaths.props` and edit it manually:
+
+```xml
+<Project>
+	<ItemGroup>
+		<RimWorldInstall Include="1.6">
+			<Path>D:\Steam\steamapps\common\RimWorld 1.6\</Path>
+		</RimWorldInstall>
+		<RimWorldInstall Include="1.7">
+			<Path>D:\Steam\steamapps\common\RimWorld\</Path>
+		</RimWorldInstall>
+	</ItemGroup>
+
+	<Choose>
+		<When Condition="'$(GameVersion)' == '1.6'">
+			<PropertyGroup>
+				<RimWorldDir>D:\Steam\steamapps\common\RimWorld 1.6\</RimWorldDir>
+				<GameDir>D:\Steam\steamapps\common\RimWorld 1.6\</GameDir>
+			</PropertyGroup>
+		</When>
+		<When Condition="'$(GameVersion)' == '1.7'">
+			<PropertyGroup>
+				<RimWorldDir>D:\Steam\steamapps\common\RimWorld\</RimWorldDir>
+				<GameDir>D:\Steam\steamapps\common\RimWorld\</GameDir>
+			</PropertyGroup>
+		</When>
+	</Choose>
+</Project>
+```
+
+- `RimWorldInstall` items are used by the CLI for `dev`, setup, and launch.
+- The `Choose` blocks set `RimWorldDir`/`GameDir` for the active `GameVersion` and are
+  used by the SDK build.
+- Keep both sections in sync.
+- Directories must end with a path separator.
+- `RimWorldDir` is the game install used for local references.
+- `GameDir` is used for deployment and defaults to `RimWorldDir` when omitted.
+- For 1.7+, point at the game root (the folder containing `RimWorld.exe` and
+  `Assembly-CSharp.dll`); the managed subdirectory is empty.
+
 Paths are resolved in this order:
 
-1. MSBuild properties (`-p:RimWorldDir=...`, `-p:GameDir=...`)
-2. Environment variables (`RIMWORLD_DIR`, `GAME_DIR`)
-3. `LocalPaths.props` (`RimWorldInstall` items plus per-version `Choose` blocks)
+1. MSBuild global properties (`-p:RimWorldDir=...`, `-p:GameDir=...`)
+2. `LocalPaths.props` (`RimWorldInstall` items plus per-version `Choose` blocks)
+3. Environment variables (`RIMWORLD_DIR`, `GAME_DIR`)
 4. Steam auto-detection in the SDK
 
-`GameDir` defaults to `RimWorldDir` when not set. Deployment refuses to copy a
-build into a game directory whose `Version.txt` does not match the selected game
-version.
+Deployment refuses to copy a build into a game directory whose `Version.txt` does
+not match the selected game version.
 
-`rim-mod-tool setup` writes both `LocalPaths.props` and `src/Properties/launchSettings.json`
+`dotnet tool run rim-mod-tool setup` writes both `LocalPaths.props` and `src/Properties/launchSettings.json`
 (git-ignored), or edit `LocalPaths.props.example` by hand.
 
 ## Output layout
@@ -184,7 +227,7 @@ The same values are embedded as `AssemblyMetadataAttribute`s and read by
 Do not edit generated files by hand. Run:
 
 ```powershell
-.\rim-mod-tool.cmd sync-versions
+dotnet tool run rim-mod-tool sync-versions
 ```
 
 To remove a version, delete its entry and run the same command.
@@ -192,7 +235,7 @@ To remove a version, delete its entry and run the same command.
 ## Adding a new game version
 
 ```powershell
-.\rim-mod-tool.cmd add-version --version 1.8 --ref-package 1.8.5033
+dotnet tool run rim-mod-tool add-version --version 1.8 --ref-package 1.8.5033
 ```
 
 The command adds one entry to `versions.json` and regenerates all derived files.
@@ -207,7 +250,7 @@ Options:
 Then add `Assets/1.8/` only if that version needs its own XML:
 
 ```powershell
-.\rim-mod-tool.cmd verify --version 1.8
+dotnet tool run rim-mod-tool verify --version 1.8
 ```
 
 ## Version-specific code
@@ -236,4 +279,3 @@ Available symbols: `RW_1_3` … `RW_1_7`, and `RW_1_3_OR_GREATER` … `RW_1_7_OR
 - `Assets/` — `About`, translations, and `LoadFolders.xml`.
 - `Generated/` — version metadata generated by `rim-mod-tool`.
 - `LocalPaths.props.example` — local game path template.
-- `rim-mod-tool.cmd`, `rim-mod-tool` — CLI wrappers.
