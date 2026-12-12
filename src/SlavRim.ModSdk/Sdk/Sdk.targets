@@ -100,7 +100,8 @@
 			Condition="'$(DesignTimeBuild)' != 'true' and '$(NoPackageMod)' != 'true'">
 
 		<ItemGroup>
-			<_ModAsset Include="$(AssetsDir)**/*" Condition="Exists('$(AssetsDir)')" />
+			<!-- Assemblies are copied from the build output; ignore legacy Assets/<version>/Assemblies links. -->
+			<_ModAsset Include="$(AssetsDir)**/*" Exclude="$(AssetsDir)**/Assemblies/**" Condition="Exists('$(AssetsDir)')" />
 			<_ModAssembly Include="$(OutputPath)**/*" Exclude="$(OutputPath)**/*.deps.json" />
 		</ItemGroup>
 

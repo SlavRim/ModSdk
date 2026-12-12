@@ -94,6 +94,126 @@ rim-mod-tool verify
 
 The easiest starting point is to copy [`ExampleMod`](ExampleMod/) and rename it.
 
+## Migrating an existing mod
+
+`rim-mod-tool setup` does not migrate a mod. It assumes the SDK layout already
+exists and only writes local paths and launch settings.
+
+Do the migration on a branch:
+
+1. Back up the mod or create a migration branch.
+
+2. Move the mod project under `src/`:
+   ```text
+   src/MyMod.csproj
+   ```
+
+3. Make sure the tool can discover the repository:
+   - exactly one `.csproj` under `src/`
+   - at most one `.sln` or `.slnx`
+   - a `versions.json` in the mod root
+
+   Multiple projects under `src/` are not supported. Move helper projects out of
+   `src/` or keep a separate solution for them.
+
+4. Change the project SDK and remove old build settings that conflict with the SDK:
+   ```xml
+   <Project Sdk="SlavRim.ModSdk">
+       <PropertyGroup>
+           <ModName>MyMod</ModName>
+           <RootNamespace>MyMod</RootNamespace>
+       </PropertyGroup>
+   </Project>
+   ```
+
+   In particular, remove a fixed `<TargetFramework>` and old output-path settings.
+   The SDK selects those from `versions.json`.
+
+5. Create `global.json` and pin the SDK:
+   ```json
+   {
+     "sdk": {
+       "version": "10.0.100",
+       "rollForward": "latestFeature"
+     },
+     "msbuild-sdks": {
+       "SlavRim.ModSdk": "<latest>"
+     }
+   }
+   ```
+
+6. Create `versions.json`. There is no automatic detection from the existing project.
+   Start with one entry and add more with `add-version`:
+   ```json
+   {
+     "defaultVersion": "1.7",
+     "versions": [
+       {
+         "version": "1.7",
+         "targetFramework": "net10.0",
+         "refPackage": "1.7.5028",
+         "executable": "RimWorld.exe",
+         "managedSubdir": "",
+         "localRefsSupported": true,
+         "experimental": false
+       }
+     ]
+   }
+   ```
+
+   Use the matching `Krafs.Rimworld.Ref` version and framework for each game version.
+
+7. Move game-facing files under `Assets/`:
+   ```text
+   Assets/About/About.xml
+   Assets/Languages/...
+   ```
+
+   Remove legacy `Assets/<version>/Assemblies` folders or symlinks. Assemblies are
+   copied from the build output; the SDK ignores that folder under `Assets/`.
+
+8. Install the CLI, create the pins, and generate the SDK files:
+
+   ```powershell
+   dotnet tool install -g SlavRim.ModTool
+   rim-mod-tool update
+   rim-mod-tool setup
+   rim-mod-tool sync-versions
+   dotnet build src/MyMod.csproj
+   rim-mod-tool verify
+   ```
+
+   `rim-mod-tool update` fills in the latest SDK/tool versions and creates
+   `.config/dotnet-tools.json` if it is missing.
+
+### What gets regenerated
+
+- `Generated/Versions.g.props`
+- `Generated/VersionSelection.g.props`
+- `Assets/LoadFolders.xml`
+- `Assets/About/About.xml` `supportedVersions`
+- solution configurations
+- `src/Properties/launchSettings.example.json`
+- the README version table, only when the VERSIONS markers exist
+
+Do not hand-edit these after migration; change `versions.json` and run
+`sync-versions`.
+
+### Common migration issues
+
+- A root-level `.csproj` is not discovered; it must be under `src/`.
+- Existing custom `LoadFolders.xml` content is replaced by generated content.
+- Existing `About.xml` `supportedVersions` is replaced by the `versions.json` list.
+- Existing `Debug`/`Release` solution configurations are replaced by version
+  configurations.
+- Relative asset paths change when files move under `Assets/`.
+- Legacy `Assets/<version>/Assemblies` folders or symlinks are ignored; remove them
+  so they do not confuse tooling.
+- Existing `Directory.Build.props` or `Directory.Packages.props` files can override
+  SDK settings; remove or reconcile conflicting values.
+- Existing custom MSBuild settings can conflict with SDK defaults; review them after
+  the first build.
+
 ## Build the SDK
 
 ```powershell

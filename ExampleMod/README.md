@@ -277,10 +277,21 @@ Use the generated configuration symbols instead of checking configuration names:
 Available symbols: `RW_1_3` … `RW_1_7`, and `RW_1_3_OR_GREATER` … `RW_1_7_OR_GREATER`.
 `DEBUG` is defined for `_DEBUG` configurations.
 
+## CI
+
+`.github/workflows/build.yml` is the example standalone pipeline:
+
+- restores the pinned `rim-mod-tool`
+- checks generated files with `sync-versions --check`
+- builds and verifies all versions with `verify --release`
+- packages the universal mod zip
+- creates a GitHub release for `v*` tags
+
 ## Repository files
 
 - `global.json` — .NET SDK and MSBuild SDK package pins.
 - `.config/dotnet-tools.json` — pinned `rim-mod-tool` CLI.
+- `.github/workflows/build.yml` — CI build, verify, package, and release pipeline.
 - `ExampleMod.slnx` — solution with one configuration per game version.
 - `src/` — C# mod project.
 - `Assets/` — `About`, translations, and `LoadFolders.xml`.

@@ -29,7 +29,7 @@ jobs:
         id: package
         shell: pwsh
         run: |
-          $version = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF.Substring(11) } else { '0.2.3' }
+          $version = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF.Substring(11) } else { '0.2.4' }
           "version=$version" >> $env:GITHUB_OUTPUT
 
       - name: Validate ExampleMod package pins
