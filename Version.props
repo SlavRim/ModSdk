@@ -1,0 +1,10 @@
+<Project>
+	<!--
+		The single version for SlavRim.ModSdk and SlavRim.ModTool. Imported explicitly by both
+		projects (not through Directory.Build.props, so mods built from this repository's
+		ExampleMod submodule never inherit it). CI reads it for non-tag builds.
+	-->
+	<PropertyGroup>
+		<Version>0.3.0</Version>
+	</PropertyGroup>
+</Project>

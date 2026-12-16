@@ -16,7 +16,7 @@
 		<ModRoot Condition="'$(ModRoot)' != ''">$([MSBuild]::EnsureTrailingSlash('$(ModRoot)'))</ModRoot>
 	</PropertyGroup>
 
-	<!-- Generated from the mod's versions.json by rim-mod-tool sync-versions. -->
+	<!-- Generated from the mod's versions.json by rim-mod-tool sync. -->
 	<Import Project="$(ModRoot)Generated/Versions.g.props"
 			Condition="'$(ModRoot)' != '' and Exists('$(ModRoot)Generated/Versions.g.props')" />
 
@@ -65,7 +65,7 @@
 	<Import Project="$(ModRoot)Generated/VersionSelection.g.props"
 			Condition="'$(ModRoot)' != '' and Exists('$(ModRoot)Generated/VersionSelection.g.props')" />
 
-	<!-- LocalPaths.props is imported after GameVersion so its Choose blocks can match. -->
+	<!-- LocalPaths.props is imported after GameVersion so its GameDir conditions can match. -->
 	<Import Project="$(ModRoot)LocalPaths.props"
 			Condition="'$(ModRoot)' != '' and Exists('$(ModRoot)LocalPaths.props')" />
 	<PropertyGroup>
@@ -77,22 +77,15 @@
 		<RootNamespace Condition="'$(RootNamespace)' == ''">$(MSBuildProjectName.Replace(' ', '.'))</RootNamespace>
 	</PropertyGroup>
 
-	<!-- Mod layout, always relative to ModRoot rather than the solution directory. -->
+	<!-- Mod layout defaults; the paths derived from them are set in Sdk.targets, after the project. -->
 	<PropertyGroup>
 		<AssetsDir Condition="'$(AssetsDir)' == ''">$(ModRoot)Assets/</AssetsDir>
-		<AssetsDir>$([MSBuild]::EnsureTrailingSlash('$(AssetsDir)'))</AssetsDir>
-
 		<ModBuildDir Condition="'$(ModBuildDir)' == ''">$(ModRoot)build/</ModBuildDir>
-		<ModBuildDir>$([MSBuild]::EnsureTrailingSlash('$(ModBuildDir)'))</ModBuildDir>
-
-		<ModOutputPath>$(ModBuildDir)$(ModName)/</ModOutputPath>
-		<ModOutputVersionPath>$(ModOutputPath)$(GameVersion)/</ModOutputVersionPath>
-		<ModAssembliesFolder>Assemblies/</ModAssembliesFolder>
-		<ModOutputAssembliesPath>$(ModOutputVersionPath)$(ModAssembliesFolder)</ModOutputAssembliesPath>
+		<ModAssembliesFolder Condition="'$(ModAssembliesFolder)' == ''">Assemblies/</ModAssembliesFolder>
 	</PropertyGroup>
 
+	<!-- GameDir: the game install to compile against (when local references are used) and deploy to. -->
 	<PropertyGroup>
-		<RimWorldDir Condition="'$(RimWorldDir)' == ''">$(RIMWORLD_DIR)</RimWorldDir>
 		<GameDir Condition="'$(GameDir)' == ''">$(GAME_DIR)</GameDir>
 	</PropertyGroup>
 
@@ -101,7 +94,6 @@
 	</PropertyGroup>
 
 	<PropertyGroup>
-		<RimWorldDir Condition="'$(RimWorldDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$(RimWorldDir)'))</RimWorldDir>
 		<GameDir Condition="'$(GameDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$(GameDir)'))</GameDir>
 	</PropertyGroup>
 
@@ -127,34 +119,39 @@
 		<_RimWorldCandidateMatches Condition="'$(_RimWorldCandidateVersionText)' != '' and '$(GameVersion)' != ''">$([System.String]::Copy('$(_RimWorldCandidateVersionText)').StartsWith('$(GameVersion)'))</_RimWorldCandidateMatches>
 	</PropertyGroup>
 
-	<PropertyGroup Condition="'$(RimWorldDir)' == '' and '$(AutoDetectRimWorld)' != 'false' and '$(_RimWorldCandidateMatches)' == 'true'">
-		<RimWorldDir>$(_RimWorldCandidate)</RimWorldDir>
-	</PropertyGroup>
-	<PropertyGroup Condition="'$(GameDir)' == '' and '$(RimWorldDir)' != ''">
-		<GameDir>$(RimWorldDir)</GameDir>
+	<PropertyGroup Condition="'$(GameDir)' == '' and '$(AutoDetectRimWorld)' != 'false' and '$(_RimWorldCandidateMatches)' == 'true'">
+		<GameDir>$(_RimWorldCandidate)</GameDir>
 	</PropertyGroup>
 
 	<!-- Local game assemblies. An empty managedSubdir means the game root (1.7+). -->
 	<PropertyGroup>
 		<RimWorldManagedSubdir Condition="'$(RimWorldManagedSubdir)' != '' and $([MSBuild]::IsOSPlatform('Linux'))">RimWorldLinux_Data/Managed</RimWorldManagedSubdir>
 		<RimWorldManagedSubdir Condition="'$(RimWorldManagedSubdir)' != '' and $([MSBuild]::IsOSPlatform('OSX'))">Contents/Resources/Data/Managed</RimWorldManagedSubdir>
-		<RimWorldAssembliesDir Condition="'$(RimWorldDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$([System.IO.Path]::Combine('$(RimWorldDir)', '$(RimWorldManagedSubdir)'))'))</RimWorldAssembliesDir>
+		<!-- GameDir may be a global property (-p:GameDir=...) that the normalization above cannot change. -->
+		<_GameDirWithSlash Condition="'$(GameDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$(GameDir)'))</_GameDirWithSlash>
+		<RimWorldAssembliesDir Condition="'$(GameDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$([System.IO.Path]::Combine('$(GameDir)', '$(RimWorldManagedSubdir)'))'))</RimWorldAssembliesDir>
+
+		<_GameDirVersionText Condition="'$(_GameDirWithSlash)' != '' and Exists('$(_GameDirWithSlash)Version.txt')">$([System.IO.File]::ReadAllText('$(_GameDirWithSlash)Version.txt').Trim())</_GameDirVersionText>
+		<_GameDirMatchesVersion Condition="'$(GameVersion)' != '' and ('$(_GameDirVersionText)' == '' or $([System.String]::Copy('$(_GameDirVersionText)').StartsWith('$(GameVersion)')))">true</_GameDirMatchesVersion>
 	</PropertyGroup>
 
-	<!-- Deployment paths. -->
-	<PropertyGroup>
-		<GameModsPath Condition="'$(GameDir)' != ''">$(GameDir)Mods/</GameModsPath>
-		<GameModPath Condition="'$(GameModsPath)' != ''">$(GameModsPath)$(ModName)/</GameModPath>
-		<GameModAssembliesPath Condition="'$(GameModPath)' != ''">$(GameModPath)$(ModAssembliesFolder)</GameModAssembliesPath>
+	<!--
+		UseLocalGameAssemblies: true compiles against GameDir's assemblies, false against the
+		Krafs.Rimworld.Ref package. Unset, local assemblies are used when GameDir is the matching
+		game version, has Assembly-CSharp.dll, and versions.json allows local references for it.
+	-->
+	<PropertyGroup Condition="'$(UseLocalGameAssemblies)' == ''">
+		<UseLocalGameAssemblies Condition="'$(RimWorldLocalRefsSupported)' == 'true' and '$(_GameDirMatchesVersion)' == 'true' and '$(RimWorldAssembliesDir)' != '' and Exists('$(RimWorldAssembliesDir)Assembly-CSharp.dll')">true</UseLocalGameAssemblies>
+		<UseLocalGameAssemblies Condition="'$(UseLocalGameAssemblies)' == ''">false</UseLocalGameAssemblies>
 	</PropertyGroup>
 
 	<!-- Publicized game assemblies are enabled by default for mod development. -->
 	<PropertyGroup>
-		<UseLocalGameAssemblies Condition="'$(UseLocalGameAssemblies)' == ''">false</UseLocalGameAssemblies>
 		<PublicizeGameAssemblies Condition="'$(PublicizeGameAssemblies)' == ''">true</PublicizeGameAssemblies>
 		<!-- Krafs.Publicizer sets this to false in its package props; override it here. -->
 		<PublicizerClearCacheOnClean>true</PublicizerClearCacheOnClean>
-		<Deploy Condition="'$(Deploy)' == ''">false</Deploy>
+		<!-- Deploy to GameDir's Mods folder after each build; skipped when no GameDir is known. -->
+		<Deploy Condition="'$(Deploy)' == ''">true</Deploy>
 		<CleanDeployedMod Condition="'$(CleanDeployedMod)' == ''">false</CleanDeployedMod>
 	</PropertyGroup>
 
@@ -187,12 +184,18 @@
 		<DefineConstants>$(DefineConstants);RW_$(GameVersion.Replace('.', '_'))</DefineConstants>
 	</PropertyGroup>
 
-	<PropertyGroup Condition="'$(GameVersion)' != ''">
+	<!-- Fallback for Generated files from tools older than RimWorldVersionDefines. -->
+	<PropertyGroup Condition="'$(GameVersion)' != '' and '$(RimWorldVersionDefines)' == ''">
 		<DefineConstants Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(GameVersion)', '1.3'))">$(DefineConstants);RW_1_3_OR_GREATER</DefineConstants>
 		<DefineConstants Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(GameVersion)', '1.4'))">$(DefineConstants);RW_1_4_OR_GREATER</DefineConstants>
 		<DefineConstants Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(GameVersion)', '1.5'))">$(DefineConstants);RW_1_5_OR_GREATER</DefineConstants>
 		<DefineConstants Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(GameVersion)', '1.6'))">$(DefineConstants);RW_1_6_OR_GREATER</DefineConstants>
 		<DefineConstants Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(GameVersion)', '1.7'))">$(DefineConstants);RW_1_7_OR_GREATER</DefineConstants>
+	</PropertyGroup>
+
+	<!-- RW_<v>_OR_GREATER for 1.3+ and every version in versions.json, generated by rim-mod-tool sync. -->
+	<PropertyGroup Condition="'$(GameVersion)' != '' and '$(RimWorldVersionDefines)' != ''">
+		<DefineConstants>$(DefineConstants);$(RimWorldVersionDefines)</DefineConstants>
 	</PropertyGroup>
 
 	<PropertyGroup>

@@ -1,0 +1,37 @@
+namespace SlavRim.ModTool.Workshop;
+
+/// <summary>Prints what would be sent to Steam without connecting to it.</summary>
+public sealed class DryRunWorkshopClient : IWorkshopClient
+{
+    public (ulong PublishedFileId, bool NeedsLegalAgreement) CreateItem()
+    {
+        Console.WriteLine("[dry run] Would create a new Workshop item.");
+        return (0, false);
+    }
+
+    public WorkshopResult SubmitUpdate(WorkshopUpdate update, IProgress<WorkshopProgress> progress)
+    {
+        var files = Directory.EnumerateFiles(update.ContentDirectory, "*", SearchOption.AllDirectories).ToList();
+        var bytes = files.Sum(file => new FileInfo(file).Length);
+
+        Console.WriteLine($"[dry run] Would update Workshop item {(update.PublishedFileId == 0 ? "(new)" : update.PublishedFileId)}:");
+        Console.WriteLine($"  content:     {files.Count} files, {bytes:N0} bytes");
+        Console.WriteLine($"  preview:     {update.PreviewFile ?? "(unchanged)"}");
+        Console.WriteLine($"  tags:        {string.Join(", ", update.Tags)}");
+        Console.WriteLine($"  title:       {update.Title ?? "(unchanged)"}");
+        Console.WriteLine($"  description: {(update.Description is null ? "(unchanged)" : $"{update.Description.Length} characters")}");
+        Console.WriteLine($"  visibility:  {update.Visibility?.ToString() ?? "(unchanged)"}");
+        Console.WriteLine($"  change note: {(update.ChangeNote.Length == 0 ? "(none)" : update.ChangeNote)}");
+
+        foreach (var file in files.Order(StringComparer.Ordinal))
+        {
+            Console.WriteLine($"    {Path.GetRelativePath(update.ContentDirectory, file).Replace('\\', '/')}");
+        }
+
+        return new WorkshopResult(NeedsLegalAgreement: false);
+    }
+
+    public void Dispose()
+    {
+    }
+}

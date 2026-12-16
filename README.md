@@ -90,7 +90,7 @@ rim-mod-tool update
 ### 4. Generate files and build
 
 ```powershell
-rim-mod-tool sync-versions
+rim-mod-tool sync
 dotnet build src/MyMod.csproj
 ```
 
@@ -107,7 +107,10 @@ rim-mod-tool setup
 rim-mod-tool build
 rim-mod-tool dev --version 1.7
 rim-mod-tool verify
+rim-mod-tool publish --dry-run
 ```
+
+Every command has `--help`, for example `rim-mod-tool publish --help`.
 
 The easiest starting point is to copy [`ExampleMod`](ExampleMod/) and rename it.
 
@@ -195,7 +198,7 @@ Do the migration on a branch:
    dotnet tool install -g SlavRim.ModTool
    rim-mod-tool update
    rim-mod-tool setup
-   rim-mod-tool sync-versions
+   rim-mod-tool sync
    dotnet build src/MyMod.csproj
    rim-mod-tool verify
    ```
@@ -213,7 +216,7 @@ Do the migration on a branch:
 - the README version table, only when the VERSIONS markers exist
 
 Do not hand-edit these after migration; change `versions.json` and run
-`sync-versions`.
+`sync`.
 
 ### Common migration issues
 
@@ -230,10 +233,78 @@ Do not hand-edit these after migration; change `versions.json` and run
 - Existing custom MSBuild settings can conflict with SDK defaults; review them after
   the first build.
 
+## Build output and deployment
+
+A build packages the mod into `build/<ModName>/`, the folder RimWorld loads:
+
+- the root mirrors `Assets/`: changed files are copied, and files deleted from
+  `Assets/` are removed;
+- `<version>/Assemblies/` mirrors the built version's output;
+- the output of other game versions is never touched, so building only 1.7 keeps
+  the last 1.6 build in place. `build/<ModName>/` always holds every version built so far.
+
+Only changed files are copied, so a build with no changes leaves the folder untouched.
+`build-info.json` records the compile time of the assembly, not the time of the build.
+
+Every build, from the CLI or an IDE, then mirrors the packaged mod into
+`<GameDir>/Mods/<ModName>/` the same way when a `GameDir` is known for the version.
+Without one, deploying is skipped silently. Opt out with `<Deploy>false</Deploy>`,
+`-p:Deploy=false`, or `rim-mod-tool build --no-deploy`. The SDK refuses
+to deploy, or to clean with `CleanDeployedMod=true`, when that folder contains or is
+inside the mod source, contains the build output, or holds a `.git` folder or
+`versions.json`. Deploying would otherwise delete a repository cloned into the game's
+Mods folder.
+
+## Publishing to the Steam Workshop
+
+`rim-mod-tool publish` builds every game version in release, runs `verify`, and uploads
+the result to the mod's Workshop item through the Steamworks API, the same way
+RimWorld's in-game uploader does.
+
+Requirements:
+
+- the Steam client is running and logged in to an account that owns RimWorld;
+- `Assets/About/About.xml` has a `<name>` (at most 128 characters) and a
+  `<description>` (at most 8000 characters);
+- the generated version files are up to date (`rim-mod-tool sync`).
+
+`Assets/About/Preview.png` is optional. When present it must be at most 1 MB and is
+uploaded as the Workshop preview; without it, the item keeps its current preview.
+
+First publication creates the item and saves its id to
+`Assets/About/PublishedFileId.txt`; commit that file. The new item is private
+until you change it:
+
+```powershell
+rim-mod-tool publish --create --change-note "First release"
+```
+
+Later publications update the item named in `PublishedFileId.txt`:
+
+```powershell
+rim-mod-tool publish --change-note "Fix a crash when loading saves"
+rim-mod-tool publish --change-note-file CHANGELOG-latest.md
+```
+
+An update uploads the content, the preview image (if any), and the tags (`Mod` plus every
+supported version, which RimWorld's Workshop browser filters on). It keeps the title
+and description edited on Steam unless `--sync-metadata` is passed, and keeps the
+visibility unless `--visibility Public|FriendsOnly|Private|Unlisted` is passed.
+
+Use `--dry-run` to build, verify, and list exactly what would be uploaded without
+contacting Steam, and `--no-build` to upload the existing release build.
+
+The tool ships the Steamworks redistributable libraries (`steam_api64.dll`,
+`libsteam_api.so`, `libsteam_api.dylib`) from the
+[Steamworks.NET](https://github.com/rlabrecque/Steamworks.NET) standalone release.
+They are downloaded when the tool is built and checked against a pinned SHA-256.
+On Apple Silicon, run the tool with an x64 .NET runtime.
+
 ## Build the SDK
 
 ```powershell
 dotnet build ModSDK.slnx
+dotnet test ModSDK.slnx
 dotnet pack src/SlavRim.ModSdk/SlavRim.ModSdk.csproj -c Release -o artifacts/packages
 dotnet pack tools/SlavRim.ModTool/SlavRim.ModTool.csproj -c Release -o artifacts/packages
 ```
@@ -269,12 +340,23 @@ and pack the packages into it:
 
 ```powershell
 Copy-Item NuGet.config.example NuGet.config
+$env:NUGET_PACKAGES = "$PWD/artifacts/nuget-packages"
+Remove-Item -Recurse -Force artifacts/nuget-packages/slavrim.* -ErrorAction Ignore
 dotnet pack src/SlavRim.ModSdk/SlavRim.ModSdk.csproj -c Release -o artifacts/local-packages
 dotnet pack tools/SlavRim.ModTool/SlavRim.ModTool.csproj -c Release -o artifacts/local-packages
 dotnet build ExampleMod/src/ExampleMod.csproj
 ```
 
-Delete `NuGet.config` to return to restoring from nuget.org.
+The local packages have the same version as the published ones (from `Version.props`),
+which matters in two ways:
+
+- `NuGet.config.example` maps `SlavRim.*` to the local feed only, so nuget.org can never
+  supply them.
+- NuGet always prefers a package already in its global packages folder, even one
+  restored from nuget.org earlier. The separate `NUGET_PACKAGES` folder avoids that, and
+  clearing `slavrim.*` from it before each pack makes the next build use the new package.
+
+Delete `NuGet.config` and unset `NUGET_PACKAGES` to return to restoring from nuget.org.
 
 CI uses the same local feed by copying `NuGet.config.example` after downloading the
 freshly packed `sdk-packages` artifact.
@@ -296,6 +378,10 @@ The tool generates:
 - `Assets/About/About.xml` `supportedVersions`
 - the version table in the mod README
 
+Each version defines `RW_<major>_<minor>` (for example `RW_1_7`) and
+`RW_<v>_OR_GREATER` for 1.3 and every listed version up to it, so a newly added
+`1.8` gets `RW_1_8_OR_GREATER` without an SDK update.
+
 Optional inputs are updated only when present: `README.md` (when it contains the
 `VERSIONS` markers), `Assets/About/About.xml`, and the solution file. A solution is
 not required to use the tool.
@@ -305,35 +391,52 @@ not required to use the tool.
 Run the tool from the SDK root against a mod:
 
 ```powershell
-dotnet run --project tools/SlavRim.ModTool -- sync-versions --root ExampleMod
+dotnet run --project tools/SlavRim.ModTool -- sync --root ExampleMod
 ```
 
 Install the packaged tool:
 
 ```powershell
 dotnet tool install -g SlavRim.ModTool --add-source artifacts/packages
-rim-mod-tool sync-versions --root ExampleMod
+rim-mod-tool sync --root ExampleMod
 ```
 
 From the SDK root, pass the mod root explicitly:
 
 ```powershell
-dotnet run --project tools/SlavRim.ModTool -- sync-versions --root ExampleMod
+dotnet run --project tools/SlavRim.ModTool -- sync --root ExampleMod
 ```
 
-Commands:
+Commands (run `rim-mod-tool <command> --help` for details; `--root MOD_FOLDER` works
+with every command):
 
 ```text
-sync-versions [--check]
-update [--check] [--no-restore]
-add-version --version 1.8 --ref-package 1.8.5033 [--experimental] [--make-default]
-setup [--force] [--rimworld-dir PATH]...
-build [--release] [--version 1.7] [--deploy] [--local-refs]
-dev [--version 1.7] [--release] [--no-deploy] [--no-launch] [--no-tail]
-verify [--version 1.7] [--no-build] [--release] [--allow-experimental]
+sync [--check]
+update [--check] [--no-restore] [--dotnet PATH]
+add-version --version 1.8 --ref-package 1.8.5033 [--target-framework TFM] [--executable FILE]
+            [--managed-subdir PATH] [--local-refs-supported] [--experimental] [--make-default]
+setup [--force] [--game-dir PATH]...
+build [--version 1.6,1.7] [-c Debug|Release] [--no-deploy] [--refs Auto|Local|NuGet] [--dotnet PATH]
+dev [--version 1.7] [-c Debug|Release] [--no-deploy] [--no-launch] [--no-tail] [--refs Auto|Local|NuGet]
+    [--no-quicktest] [--kill-running] [--dotnet PATH] [-- GAME_ARGUMENTS...]
+verify [--version 1.7] [-c Release|Debug] [--no-build] [--allow-experimental] [--refs Auto|Local|NuGet] [--dotnet PATH]
 matrix [--github-output]
-package [--artifacts artifacts] [--output ExampleMod.zip]
+package [--build] [--artifacts PATH] [--output FILE] [--allow-missing] [--allow-experimental] [--dotnet PATH]
+publish [--change-note TEXT | --change-note-file FILE] [--create] [--sync-metadata]
+        [--visibility Public|FriendsOnly|Private|Unlisted] [--no-build] [--dry-run]
+        [--allow-experimental] [--dotnet PATH]
 ```
+
+Defaults: `build` and `dev` use Debug, `verify` uses Release. `--refs Auto` compiles
+against the local game when its install is known, matches the version, and
+`versions.json` allows it; otherwise against NuGet reference assemblies. `publish` and
+`package --build` always build Release with NuGet references.
+
+`package` writes `build/<ModName>.zip` from `build/<ModName>/` by default. It fails if a
+non-experimental version was not built, or was built in Debug; `--build` builds every
+version in Release first.
+
+Unknown options are errors. Set `RIM_MOD_TOOL_DEBUG=1` to print stack traces with errors.
 
 ## ExampleMod
 
@@ -342,8 +445,8 @@ commands, generated files, local paths, and version workflow.
 
 ## CI
 
-The root workflow checks out the `ExampleMod` submodule, builds and packs the SDK,
-checks generated example files, builds the example across all supported game
+The root workflow checks out the `ExampleMod` submodule, builds and tests the SDK and
+tool, packs them, checks generated example files, builds the example across all supported game
 versions, verifies the packaged output, and assembles a universal `ExampleMod.zip`.
 CI builds the submodule revision pinned by this repository.
 
@@ -357,22 +460,13 @@ The release workflow is tag-driven. Use a version like `X.Y.Z`:
 
 ### 1. Update the version
 
-Update the SDK and tool together:
-
-- `src/SlavRim.ModSdk/SlavRim.ModSdk.csproj`
-- `tools/SlavRim.ModTool/SlavRim.ModTool.csproj`
+The SDK and tool share one version in `Version.props`. CI packs that version for
+builds that are not tags.
 
 Update the example pins, which the release workflow validates:
 
 - `ExampleMod/global.json` → `SlavRim.ModSdk`
 - `ExampleMod/.config/dotnet-tools.json` → `SlavRim.ModTool`
-
-Update the non-tag fallback version in `.github/workflows/build.yml` to the new
-version:
-
-```powershell
-'X.Y.Z'
-```
 
 `rim-mod-tool update` only sees versions already published to NuGet, so update
 these pins manually before the first publication of a new version.
@@ -381,13 +475,17 @@ these pins manually before the first publication of a new version.
 
 ```powershell
 dotnet build ModSDK.slnx -c Release
-dotnet run --project tools/SlavRim.ModTool -- sync-versions --check --root ExampleMod
+dotnet test ModSDK.slnx -c Release --no-build
+dotnet run --project tools/SlavRim.ModTool -- sync --check --root ExampleMod
 ```
 
-To test ExampleMod against the unpublished packages, use the local feed:
+To test ExampleMod against the unpublished packages, use the local feed (see
+[Local SDK development](#local-sdk-development)):
 
 ```powershell
 Copy-Item NuGet.config.example NuGet.config
+$env:NUGET_PACKAGES = "$PWD/artifacts/nuget-packages"
+Remove-Item -Recurse -Force artifacts/nuget-packages/slavrim.* -ErrorAction Ignore
 dotnet pack src/SlavRim.ModSdk/SlavRim.ModSdk.csproj -c Release -o artifacts/local-packages
 dotnet pack tools/SlavRim.ModTool/SlavRim.ModTool.csproj -c Release -o artifacts/local-packages
 dotnet build ExampleMod/src/ExampleMod.csproj -c 1.7_DEBUG

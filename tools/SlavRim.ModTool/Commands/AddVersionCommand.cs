@@ -1,3 +1,5 @@
+using System.CommandLine;
+using SlavRim.ModTool.Cli;
 using SlavRim.ModTool.Infrastructure;
 using SlavRim.ModTool.Models;
 
@@ -5,40 +7,89 @@ namespace SlavRim.ModTool.Commands;
 
 public static class AddVersionCommand
 {
-    public static int Run(RepoLayout repo, CommandLine cli)
+    private static readonly Option<string> Version = new("--version")
     {
+        Description = "The game version to add, for example 1.8.",
+        HelpName = "VERSION",
+        Required = true,
+    };
+
+    private static readonly Option<string> RefPackage = new("--ref-package")
+    {
+        Description = "The Krafs.Rimworld.Ref package version for this game version, for example 1.8.5033.",
+        HelpName = "VERSION",
+        Required = true,
+    };
+
+    private static readonly Option<string?> TargetFramework = new("--target-framework")
+    {
+        Description = "Target framework. Defaults to the newest existing version's.",
+        HelpName = "TFM",
+    };
+
+    private static readonly Option<string?> Executable = new("--executable")
+    {
+        Description = "Windows game executable. Defaults to the newest existing version's.",
+        HelpName = "FILE",
+    };
+
+    private static readonly Option<string?> ManagedSubdir = new("--managed-subdir")
+    {
+        Description = "Folder with the game's managed assemblies, relative to the install. Defaults to the newest existing version's.",
+        HelpName = "PATH",
+    };
+
+    private static readonly Option<bool> LocalRefs = new("--local-refs-supported")
+    {
+        Description = "Allow compiling this version against a local game install.",
+    };
+
+    private static readonly Option<bool> Experimental = new("--experimental")
+    {
+        Description = "Mark the version experimental: verify --allow-experimental tolerates its failures.",
+    };
+
+    private static readonly Option<bool> MakeDefault = new("--make-default")
+    {
+        Description = "Make it the default version.",
+    };
+
+    public static Command Create() =>
+        new Command("add-version", "Add a game version to versions.json and regenerate the derived files.")
+            .With(Version, RefPackage, TargetFramework, Executable, ManagedSubdir, LocalRefs, Experimental, MakeDefault)
+            .WithAction(Run);
+
+    private static int Run(ParseResult result)
+    {
+        var repo = CommonOptions.Repo(result);
         var table = VersionTableStore.Load(repo.VersionsFile);
         table.Validate();
 
-        var version = cli.Get("version")
-            ?? throw new InvalidOperationException("--version is required, for example --version 1.8.");
-        var refPackage = cli.Get("ref-package")
-            ?? throw new InvalidOperationException("--ref-package is required, for example --ref-package 1.8.5033.");
-
+        var version = result.GetValue(Version)!;
         if (!VersionDefinition.IsValidVersion(version))
         {
-            throw new InvalidOperationException($"Version must look like 1.8, not '{version}'.");
+            throw new ToolException($"Version must look like 1.8, not '{version}'.");
         }
 
-        if (table.Versions.Any(existing => string.Equals(existing.Version, version, StringComparison.OrdinalIgnoreCase)))
+        if (table.Find(version) is not null)
         {
-            throw new InvalidOperationException($"versions.json already contains {version}.");
+            throw new ToolException($"versions.json already contains {version}.");
         }
 
-        var latest = table.Versions[^1];
-        var definition = new VersionDefinition
+        var latest = table.Versions.MaxBy(existing => VersionDefinition.Parse(existing.Version))!;
+        table.Versions.Add(new VersionDefinition
         {
             Version = version,
-            TargetFramework = cli.Get("target-framework") ?? latest.TargetFramework,
-            RefPackage = refPackage,
-            Executable = cli.Get("executable") ?? latest.Executable,
-            ManagedSubdir = cli.Get("managed-subdir") ?? string.Empty,
-            LocalRefsSupported = cli.Has("local-refs"),
-            Experimental = cli.Has("experimental"),
-        };
+            TargetFramework = result.GetValue(TargetFramework) ?? latest.TargetFramework,
+            RefPackage = result.GetValue(RefPackage)!,
+            Executable = result.GetValue(Executable) ?? latest.Executable,
+            ManagedSubdir = result.GetValue(ManagedSubdir) ?? latest.ManagedSubdir,
+            LocalRefsSupported = result.GetValue(LocalRefs),
+            Experimental = result.GetValue(Experimental),
+        });
 
-        table.Versions.Add(definition);
-        if (cli.Has("make-default"))
+        table.Versions.Sort((left, right) => VersionDefinition.Parse(left.Version).CompareTo(VersionDefinition.Parse(right.Version)));
+        if (result.GetValue(MakeDefault))
         {
             table.DefaultVersion = version;
         }
@@ -46,7 +97,7 @@ public static class AddVersionCommand
         table.Validate();
         VersionTableStore.Save(repo.VersionsFile, table);
 
-        var syncResult = SyncVersionsCommand.Run(repo, CommandLine.Parse(Array.Empty<string>()));
+        var syncResult = SyncCommand.Run(repo, check: false);
         if (syncResult != 0)
         {
             return syncResult;

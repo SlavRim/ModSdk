@@ -1,0 +1,229 @@
+using System.CommandLine;
+using SlavRim.ModTool.Cli;
+using SlavRim.ModTool.Infrastructure;
+using SlavRim.ModTool.Models;
+using SlavRim.ModTool.Packaging;
+using SlavRim.ModTool.Workshop;
+
+namespace SlavRim.ModTool.Commands;
+
+public static class PublishCommand
+{
+    private static readonly Option<string?> ChangeNote = new("--change-note")
+    {
+        Description = "The change note shown on the Workshop item's change log.",
+        HelpName = "TEXT",
+    };
+
+    private static readonly Option<FileInfo?> ChangeNoteFile = new("--change-note-file")
+    {
+        Description = "Read the change note from a file (for example a release notes section).",
+        HelpName = "FILE",
+    };
+
+    private static readonly Option<bool> CreateItem = new("--create")
+    {
+        Description = "Create a new Workshop item when About/PublishedFileId.txt does not exist, and save its id there.",
+    };
+
+    private static readonly Option<bool> SyncMetadata = new("--sync-metadata")
+    {
+        Description = "Also overwrite the item's title and description with <name> and <description> from About.xml. New items always get them.",
+    };
+
+    private static readonly Option<WorkshopVisibility?> Visibility = new("--visibility")
+    {
+        Description = "Set the item's visibility. New items default to Private so they can be checked before going public; existing items keep theirs.",
+    };
+
+    private static readonly Option<bool> NoBuild = new("--no-build")
+    {
+        Description = "Publish the existing release build in build/<ModName>/ instead of rebuilding every version.",
+    };
+
+    private static readonly Option<bool> DryRun = new("--dry-run")
+    {
+        Description = "Build, verify, and stage the upload, then print what would be sent instead of contacting Steam.",
+    };
+
+    public static Command Create() =>
+        new Command("publish", "Build every game version in release, verify the result, and upload it to the mod's Steam Workshop item. Needs the Steam client running and logged in to an account that owns RimWorld.")
+            .With(ChangeNote, ChangeNoteFile, CreateItem, SyncMetadata, Visibility, NoBuild, DryRun, CommonOptions.AllowExperimental, CommonOptions.Dotnet)
+            .WithAction(Run);
+
+    private static int Run(ParseResult result)
+    {
+        var repo = CommonOptions.Repo(result);
+        var table = VersionTableStore.Load(repo.VersionsFile);
+        table.Validate();
+
+        var dotnet = CommonOptions.DotnetPath(result);
+        var dryRun = result.GetValue(DryRun);
+        var allowExperimental = result.GetValue(CommonOptions.AllowExperimental);
+
+        if (SyncCommand.Run(repo, check: true) != 0)
+        {
+            throw new ToolException("Generated version files are out of date. Run rim-mod-tool sync, commit, and publish again.");
+        }
+
+        var properties = repo.Properties(dotnet);
+        var about = AboutMetadata.Load(Path.Combine(properties.AboutDir, "About.xml"));
+        var preview = Path.Combine(properties.AboutDir, "Preview.png");
+        var changeNote = ReadChangeNote(result);
+        var publishedFileId = PublishedFileIdFile.Read(properties.AboutDir);
+        var create = result.GetValue(CreateItem);
+
+        ValidateMetadata(about, preview);
+
+        if (publishedFileId is null && !create)
+        {
+            throw new ToolException(
+                $"{Path.Combine(properties.AboutDir, PublishedFileIdFile.FileName)} does not exist. " +
+                "Pass --create to create a new Workshop item, or add the id of the existing item to that file.");
+        }
+
+        if (publishedFileId is not null && create)
+        {
+            throw new ToolException($"The mod is already published as Workshop item {publishedFileId}; drop --create to update it.");
+        }
+
+        var verifyOptions = new ModVerifier.Options(BuildService.Distribution, Build: !result.GetValue(NoBuild), AllowExperimental: allowExperimental);
+        if (!ModVerifier.Verify(repo, dotnet, table.Versions, verifyOptions))
+        {
+            throw new ToolException("Verification failed; nothing was published.");
+        }
+
+        var stageRoot = Path.Combine(Path.GetTempPath(), "slavrim-mod-publish-" + Guid.NewGuid().ToString("N"));
+        var stage = Path.Combine(stageRoot, properties.ModName);
+        try
+        {
+            var staged = ModStager.Stage(properties, table, properties.ModOutputDir, stage, version => allowExperimental && version.Experimental);
+            Console.WriteLine();
+            Console.WriteLine($"Staged {properties.ModName} ({string.Join(", ", staged.Included)}) for upload.");
+
+            using IWorkshopClient client = dryRun ? new DryRunWorkshopClient() : SteamWorkshopClient.Connect();
+
+            var needsAgreement = false;
+            if (publishedFileId is null)
+            {
+                var (createdId, agreement) = client.CreateItem();
+                needsAgreement |= agreement;
+                publishedFileId = createdId;
+
+                if (!dryRun)
+                {
+                    // Saved before uploading, so a failed upload is retried as an update of this item, not a duplicate.
+                    PublishedFileIdFile.Write(properties.AboutDir, createdId);
+                    PublishedFileIdFile.Write(Path.Combine(stage, "About"), createdId);
+                    Console.WriteLine($"Created Workshop item {createdId}; saved its id to {Path.Combine(properties.AboutDir, PublishedFileIdFile.FileName)}. Commit that file.");
+                }
+            }
+
+            var isNew = create;
+            var syncMetadata = isNew || result.GetValue(SyncMetadata);
+            var update = new WorkshopUpdate(
+                publishedFileId.Value,
+                stage,
+                File.Exists(preview) ? Path.Combine(stage, "About", "Preview.png") : null,
+                Tags(about, table),
+                changeNote,
+                syncMetadata ? about.Name : null,
+                syncMetadata ? about.Description : null,
+                result.GetValue(Visibility) ?? (isNew ? WorkshopVisibility.Private : null));
+
+            var outcome = client.SubmitUpdate(update, new Progress());
+            needsAgreement |= outcome.NeedsLegalAgreement;
+            Console.WriteLine();
+
+            if (dryRun)
+            {
+                Console.WriteLine("Dry run: nothing was sent to Steam.");
+                return 0;
+            }
+
+            Console.WriteLine($"Published {properties.ModName} to {SteamWorkshop.ItemUrl(publishedFileId.Value)}");
+            if (isNew && update.Visibility == WorkshopVisibility.Private)
+            {
+                Console.WriteLine("The new item is private. Check it on Steam, then make it public there or with: rim-mod-tool publish --visibility Public");
+            }
+
+            if (needsAgreement)
+            {
+                Console.WriteLine($"warning: accept the Steam Workshop legal agreement ({SteamWorkshop.LegalAgreementUrl}) or the item stays hidden.");
+            }
+
+            return 0;
+        }
+        finally
+        {
+            if (Directory.Exists(stageRoot))
+            {
+                Directory.Delete(stageRoot, recursive: true);
+            }
+        }
+    }
+
+    /// <summary>RimWorld's Workshop browser filters on the "Mod" tag and one tag per supported game version.</summary>
+    internal static IReadOnlyList<string> Tags(AboutMetadata about, VersionTable table) =>
+        new[] { "Mod" }
+            .Concat(about.SupportedVersions.Count > 0 ? about.SupportedVersions : table.Versions.Select(version => version.Version))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+    private static string ReadChangeNote(ParseResult result)
+    {
+        var text = result.GetValue(ChangeNote);
+        var file = result.GetValue(ChangeNoteFile);
+        if (text is not null && file is not null)
+        {
+            throw new ToolException("Pass either --change-note or --change-note-file, not both.");
+        }
+
+        if (file is not null)
+        {
+            if (!file.Exists)
+            {
+                throw new ToolException($"Change note file not found: {file.FullName}");
+            }
+
+            text = File.ReadAllText(file.FullName);
+        }
+
+        return text?.Trim().Replace("\r\n", "\n", StringComparison.Ordinal) ?? string.Empty;
+    }
+
+    private static void ValidateMetadata(AboutMetadata about, string preview)
+    {
+        if (about.Name.Length > SteamWorkshop.MaxTitleLength)
+        {
+            throw new ToolException($"About.xml <name> is {about.Name.Length} characters; the Workshop allows {SteamWorkshop.MaxTitleLength}.");
+        }
+
+        if (about.Description.Length > SteamWorkshop.MaxDescriptionLength)
+        {
+            throw new ToolException($"About.xml <description> is {about.Description.Length} characters; the Workshop allows {SteamWorkshop.MaxDescriptionLength}.");
+        }
+
+        if (!File.Exists(preview))
+        {
+            return;
+        }
+
+        var size = new FileInfo(preview).Length;
+        if (size > SteamWorkshop.MaxPreviewBytes)
+        {
+            throw new ToolException($"{preview} is {size:N0} bytes; Steam accepts preview images up to {SteamWorkshop.MaxPreviewBytes:N0} bytes.");
+        }
+    }
+
+    private sealed class Progress : IProgress<WorkshopProgress>
+    {
+        public void Report(WorkshopProgress value)
+        {
+            var amount = value.BytesTotal > 0
+                ? $" {value.BytesProcessed * 100 / value.BytesTotal}% ({value.BytesProcessed:N0} / {value.BytesTotal:N0} bytes)"
+                : string.Empty;
+            Console.WriteLine($"  {value.Status}{amount}");
+        }
+    }
+}

@@ -1,3 +1,5 @@
+using System.CommandLine;
+using SlavRim.ModTool.Cli;
 using SlavRim.ModTool.Generation;
 using SlavRim.ModTool.Infrastructure;
 using SlavRim.ModTool.Models;
@@ -6,8 +8,26 @@ namespace SlavRim.ModTool.Commands;
 
 public static class SetupCommand
 {
-    public static int Run(RepoLayout repo, CommandLine cli)
+    private static readonly Option<bool> Force = new("--force")
     {
+        Description = "Replace an existing LocalPaths.props.",
+    };
+
+    private static readonly Option<string[]> GameDirs = new("--game-dir")
+    {
+        Description = "A RimWorld install to use in addition to the detected Steam installs. Repeatable; the version is read from its Version.txt.",
+        HelpName = "PATH",
+        AllowMultipleArgumentsPerToken = true,
+    };
+
+    public static Command Create() =>
+        new Command("setup", "Detect RimWorld installs and write LocalPaths.props and launch profiles (both git-ignored).")
+            .With(Force, GameDirs)
+            .WithAction(Run);
+
+    private static int Run(ParseResult result)
+    {
+        var repo = CommonOptions.Repo(result);
         var table = VersionTableStore.Load(repo.VersionsFile);
         table.Validate();
 
@@ -17,7 +37,7 @@ public static class SetupCommand
             installs[version] = directory;
         }
 
-        foreach (var directory in cli.GetList("rimworld-dir"))
+        foreach (var directory in result.GetValue(GameDirs) ?? [])
         {
             if (!Directory.Exists(directory))
             {
@@ -26,7 +46,7 @@ public static class SetupCommand
             }
 
             var version = SteamLocator.DetectVersion(directory)
-                ?? throw new InvalidOperationException($"{directory} has no readable Version.txt.");
+                ?? throw new ToolException($"{directory} has no readable Version.txt.");
             installs[version] = Path.GetFullPath(directory);
         }
 
@@ -35,7 +55,7 @@ public static class SetupCommand
             .Select(version => (version.Version, installs[version.Version]))
             .ToList();
 
-        if (File.Exists(repo.LocalPathsFile) && !cli.Has("force"))
+        if (File.Exists(repo.LocalPathsFile) && !result.GetValue(Force))
         {
             Console.WriteLine("LocalPaths.props already exists; not overwriting it.");
             PrintDetected(ordered);
@@ -46,7 +66,7 @@ public static class SetupCommand
 
         if (ordered.Count == 0)
         {
-            Console.WriteLine("No RimWorld installations detected; builds will use NuGet reference assemblies.");
+            Console.WriteLine("No RimWorld installations detected; builds will use NuGet reference assemblies and skip deploying.");
             return 0;
         }
 
@@ -63,10 +83,18 @@ public static class SetupCommand
 
         Console.WriteLine();
         Console.WriteLine("Next steps:");
-        Console.WriteLine($"  dotnet build                              # defaults to {defaultVersion}_DEBUG");
-        Console.WriteLine($"  dotnet build -c {exampleVersion}_DEBUG    # a specific version");
-        Console.WriteLine($"  rim-mod-tool dev --version {defaultVersion}");
-        Console.WriteLine("  rim-mod-tool verify");
+        string[][] steps =
+        [
+            ["dotnet build", $"build and deploy {defaultVersion}_DEBUG"],
+            [$"dotnet build -c {exampleVersion}_DEBUG", "a specific version"],
+            [$"rim-mod-tool dev --version {defaultVersion}", "build, deploy, launch, and tail Player.log"],
+            ["rim-mod-tool verify", "build every version in Release and check the output"],
+        ];
+        var width = steps.Max(step => step[0].Length) + 2;
+        foreach (var step in steps)
+        {
+            Console.WriteLine($"  {step[0].PadRight(width)}# {step[1]}");
+        }
         return 0;
     }
 

@@ -6,11 +6,15 @@
 		<File Path="LICENSE" />
 		<File Path="NuGet.config.example" />
 		<File Path="README.md" />
+		<File Path="Version.props" />
 	</Folder>
 	<Folder Name="/src/">
 		<Project Path="src/SlavRim.ModSdk/SlavRim.ModSdk.csproj" />
 	</Folder>
 	<Folder Name="/tools/">
 		<Project Path="tools/SlavRim.ModTool/SlavRim.ModTool.csproj" />
+	</Folder>
+	<Folder Name="/tests/">
+		<Project Path="tests/SlavRim.ModTool.Tests/SlavRim.ModTool.Tests.csproj" />
 	</Folder>
 </Solution>

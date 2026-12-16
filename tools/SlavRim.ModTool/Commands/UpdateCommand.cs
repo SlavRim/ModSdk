@@ -1,6 +1,8 @@
+using System.CommandLine;
 using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using SlavRim.ModTool.Cli;
 using SlavRim.ModTool.Infrastructure;
 
 namespace SlavRim.ModTool.Commands;
@@ -10,19 +12,35 @@ public static class UpdateCommand
     private const string SdkPackageId = "SlavRim.ModSdk";
     private const string ToolPackageId = "SlavRim.ModTool";
     private const string ToolCommandName = "rim-mod-tool";
-    private const string NuGetFlatContainer = "https://api.nuget.org/v3-flatcontainer";
+    private const string NuGetServiceIndex = "https://api.nuget.org/v3/index.json";
 
     private static readonly HttpClient Http = new()
     {
         Timeout = TimeSpan.FromSeconds(30),
     };
 
-    public static int Run(RepoLayout repo, CommandLine cli)
+    private static readonly Option<bool> Check = new("--check")
     {
-        var check = cli.Has("check");
-        var noRestore = cli.Has("no-restore");
-        var latestSdk = GetLatestVersion(SdkPackageId);
-        var latestTool = GetLatestVersion(ToolPackageId);
+        Description = "Only check the pins; exit with 1 if a newer version is published.",
+    };
+
+    private static readonly Option<bool> NoRestore = new("--no-restore")
+    {
+        Description = "Do not run dotnet tool restore after updating the tool manifest.",
+    };
+
+    public static Command Create() =>
+        new Command("update", $"Pin the latest listed {SdkPackageId} in global.json and {ToolPackageId} in the local tool manifest, creating either file when missing.")
+            .With(Check, NoRestore, CommonOptions.Dotnet)
+            .WithAction(Run);
+
+    private static int Run(ParseResult result)
+    {
+        var repo = CommonOptions.Repo(result);
+        var check = result.GetValue(Check);
+        var searchService = GetSearchService();
+        var latestSdk = GetLatestVersion(searchService, SdkPackageId);
+        var latestTool = GetLatestVersion(searchService, ToolPackageId);
 
         var changes = new List<string>();
         var outdated = new List<string>();
@@ -60,13 +78,12 @@ public static class UpdateCommand
             Console.WriteLine($"  {line}");
         }
 
-        if (!noRestore)
+        if (!result.GetValue(NoRestore))
         {
-            var dotnet = DotnetLocator.Resolve(cli.Get("dotnet"));
-            var exitCode = ProcessRunner.Run(dotnet, new[] { "tool", "restore" }, repo.Root);
+            var exitCode = ProcessRunner.Run(CommonOptions.DotnetPath(result), ["tool", "restore"], repo.Root);
             if (exitCode != 0)
             {
-                throw new InvalidOperationException($"dotnet tool restore failed (exit code {exitCode}).");
+                throw new ToolException($"dotnet tool restore failed (exit code {exitCode}).");
             }
 
             Console.WriteLine("Restored local tools.");
@@ -264,46 +281,55 @@ public static class UpdateCommand
 
     private static string NumericPart(string version) => version.Split('-', 2)[0];
 
-    private static string GetLatestVersion(string packageId)
+    private static string GetSearchService()
     {
-        var url = $"{NuGetFlatContainer}/{packageId.ToLowerInvariant()}/index.json";
-        string json;
+        using var index = JsonDocument.Parse(Fetch(NuGetServiceIndex, "the NuGet service index"));
+        foreach (var resource in index.RootElement.GetProperty("resources").EnumerateArray())
+        {
+            var type = resource.GetProperty("@type").GetString() ?? string.Empty;
+            if (type.StartsWith("SearchQueryService", StringComparison.Ordinal))
+            {
+                return resource.GetProperty("@id").GetString()
+                    ?? throw new ToolException("The NuGet service index has an empty search endpoint.");
+            }
+        }
+
+        throw new ToolException("The NuGet service index has no search endpoint.");
+    }
+
+    /// <summary>
+    /// The latest listed version from NuGet search. The flat-container index would also return
+    /// unlisted (pulled) versions, which must never be pinned.
+    /// </summary>
+    private static string GetLatestVersion(string searchService, string packageId)
+    {
+        foreach (var prerelease in new[] { false, true })
+        {
+            var url = $"{searchService}?q=packageid:{Uri.EscapeDataString(packageId)}&prerelease={(prerelease ? "true" : "false")}&semVerLevel=2.0.0&take=1";
+            using var document = JsonDocument.Parse(Fetch(url, packageId));
+            var match = document.RootElement.GetProperty("data")
+                .EnumerateArray()
+                .FirstOrDefault(element => string.Equals(element.GetProperty("id").GetString(), packageId, StringComparison.OrdinalIgnoreCase));
+
+            if (match.ValueKind == JsonValueKind.Object && match.GetProperty("version").GetString() is { Length: > 0 } version)
+            {
+                return version;
+            }
+        }
+
+        throw new ToolException($"NuGet has no listed versions of {packageId}.");
+    }
+
+    private static string Fetch(string url, string what)
+    {
         try
         {
-            json = Http.GetStringAsync(url).GetAwaiter().GetResult();
+            return Http.GetStringAsync(url).GetAwaiter().GetResult();
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
-            throw new InvalidOperationException(
-                $"Could not query NuGet for {packageId}: {exception.Message}");
+            throw new ToolException($"Could not query NuGet for {what}: {exception.Message}");
         }
-
-        using var document = JsonDocument.Parse(json);
-        if (!document.RootElement.TryGetProperty("versions", out var versionsElement))
-        {
-            throw new InvalidOperationException($"NuGet returned no versions for {packageId}.");
-        }
-
-        var versions = versionsElement
-            .EnumerateArray()
-            .Select(element => element.GetString())
-            .Where(version => !string.IsNullOrWhiteSpace(version))
-            .Select(version => version!)
-            .ToList();
-
-        if (versions.Count == 0)
-        {
-            throw new InvalidOperationException($"NuGet returned no versions for {packageId}.");
-        }
-
-        var stable = versions
-            .Where(version => !version.Contains('-'))
-            .ToList();
-
-        var candidates = stable.Count > 0 ? stable : versions;
-        return candidates
-            .OrderBy(version => Version.TryParse(NumericPart(version), out var parsed) ? parsed : new Version(0, 0))
-            .Last();
     }
 
     private static JsonObject Load(string path)

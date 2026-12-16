@@ -30,18 +30,20 @@ same `rim-mod-tool` version with `dotnet tool restore`.
 
 ## Commands
 
-Run `rim-mod-tool <command> --help` for details.
+Run `rim-mod-tool --help` for the list and `rim-mod-tool <command> --help` for each
+command's options. Unknown options are errors.
 
 ```text
-sync-versions [--check]
-update [--check] [--no-restore]
-add-version --version 1.8 --ref-package 1.8.5033 [--experimental] [--make-default]
-setup [--force] [--rimworld-dir PATH]...
-build [--release] [--version 1.7] [--deploy] [--local-refs]
-dev [--version 1.7] [--release] [--no-deploy] [--no-launch] [--no-tail]
-verify [--version 1.7] [--no-build] [--release] [--allow-experimental]
-matrix [--github-output]
-package [--artifacts artifacts] [--output ExampleMod.zip]
+sync            regenerate files derived from versions.json and the project
+add-version     add a game version to versions.json
+update          pin the latest SlavRim.ModSdk and SlavRim.ModTool
+setup           detect RimWorld installs; write LocalPaths.props and launch profiles
+build           build game versions into build/<ModName>/
+dev             build, deploy, start the game, and stream Player.log
+verify          build and check the packaged output
+matrix          print the versions as a GitHub Actions matrix
+package         zip every built version into build/<ModName>.zip
+publish         build, verify, and upload to the Steam Workshop
 ```
 
 `rim-mod-tool` looks for the mod root by walking up to `versions.json`, so it can be run
@@ -50,8 +52,17 @@ from the mod root or any subdirectory.
 `setup` writes `src/Properties/launchSettings.json` with profiles that run `dev`
 for the installed game versions. The file is git-ignored local configuration.
 
-`dev` builds the selected version's `_DEBUG` configuration by default; pass
-`--release` to use the release configuration.
+`dev` builds the selected version's `_DEBUG` configuration by default (`-c Release`
+for the release one) and deploys it to the install it launches. It refuses to run while the game is
+already running (pass `--kill-running` to close it), starts the game with `-quicktest`
+(`--no-quicktest` to skip it), passes arguments after `--` to the game, and streams the
+new `Player.log`.
+
+`publish` builds every version in release, verifies it, and uploads it to the mod's
+Workshop item through the Steamworks API. It needs the Steam client running and logged
+in to an account that owns RimWorld. The first run needs `--create`; it saves the new
+item's id to `Assets/About/PublishedFileId.txt`. Later runs update that item. Use
+`--dry-run` to see what would be uploaded.
 
 `update` queries NuGet for the latest stable `SlavRim.ModSdk` and `SlavRim.ModTool`
 versions and updates `global.json` and the local tool manifest, creating them when

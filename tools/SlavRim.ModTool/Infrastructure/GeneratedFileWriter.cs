@@ -16,7 +16,8 @@ public sealed class GeneratedFileWriter
     public void Write(string path, string content)
     {
         var normalized = XmlIo.Normalize(content);
-        var current = File.Exists(path) ? XmlIo.Normalize(File.ReadAllText(path)) : null;
+        var raw = File.Exists(path) ? File.ReadAllText(path) : null;
+        var current = raw is null ? null : XmlIo.Normalize(raw);
 
         if (string.Equals(current, normalized, StringComparison.Ordinal))
         {
@@ -35,7 +36,9 @@ public sealed class GeneratedFileWriter
             Directory.CreateDirectory(directory);
         }
 
-        File.WriteAllText(path, normalized.Replace("\n", Environment.NewLine, StringComparison.Ordinal), new UTF8Encoding(false));
+        // Keep an existing file's line endings so regenerating on another OS does not rewrite every line.
+        var newLine = raw is null ? Environment.NewLine : raw.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        File.WriteAllText(path, normalized.Replace("\n", newLine, StringComparison.Ordinal), new UTF8Encoding(false));
         Changed.Add(path);
     }
 }

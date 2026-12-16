@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+	<Import Project="..\..\Version.props" />
+
 	<PropertyGroup>
 		<OutputType>Exe</OutputType>
 		<TargetFramework>net10.0</TargetFramework>
@@ -11,10 +13,9 @@
 		<PackAsTool>true</PackAsTool>
 		<ToolCommandName>rim-mod-tool</ToolCommandName>
 		<PackageId>SlavRim.ModTool</PackageId>
-		<Version>0.2.5</Version>
 		<Authors>SlavRim</Authors>
-		<Description>Command-line tooling for building, deploying, and packaging multi-version RimWorld mods.</Description>
-		<PackageTags>rimworld;mod;tool;cli</PackageTags>
+		<Description>Command-line tooling for building, deploying, packaging, and publishing multi-version RimWorld mods.</Description>
+		<PackageTags>rimworld;mod;tool;cli;steam;workshop</PackageTags>
 		<PackageProjectUrl>https://github.com/SlavRim/ModSdk</PackageProjectUrl>
 		<RepositoryUrl>https://github.com/SlavRim/ModSdk</RepositoryUrl>
 		<RepositoryType>git</RepositoryType>
@@ -24,6 +25,59 @@
 
 	<ItemGroup>
 		<None Include="README.md" Pack="true" PackagePath="\" />
+		<InternalsVisibleTo Include="SlavRim.ModTool.Tests" />
 	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="System.CommandLine" Version="2.0.15" />
+		<PackageReference Include="Steamworks.NET" Version="2024.8.0" />
+	</ItemGroup>
+
+	<!--
+		Native Steamworks API libraries for `publish`. The Steamworks.NET NuGet package has only the
+		managed wrapper, so the redistributable steam_api binaries are taken from the matching
+		Steamworks.NET standalone release, verified against a pinned SHA-256, and shipped in steam/.
+		SteamNative resolves them at runtime.
+	-->
+	<PropertyGroup>
+		<SteamworksNetVersion>2024.8.0</SteamworksNetVersion>
+		<SteamworksStandaloneUrl>https://github.com/rlabrecque/Steamworks.NET/releases/download/$(SteamworksNetVersion)/Steamworks.NET-Standalone_$(SteamworksNetVersion).zip</SteamworksStandaloneUrl>
+		<SteamworksStandaloneSha256>08094d1372c6d793d6b5b87c59f1362a10fe8580acb1db6bfaf081a511f6758c</SteamworksStandaloneSha256>
+		<SteamworksCacheDir>$(MSBuildProjectDirectory)/obj/steamworks/$(SteamworksNetVersion)/</SteamworksCacheDir>
+		<SteamworksExtractedDir>$(SteamworksCacheDir)extracted/</SteamworksExtractedDir>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<SteamNativeLibrary Include="$(SteamworksExtractedDir)Windows-x64/steam_api64.dll" TargetFile="steam_api64.dll" />
+		<SteamNativeLibrary Include="$(SteamworksExtractedDir)Windows-x86/steam_api.dll" TargetFile="steam_api.dll" />
+		<SteamNativeLibrary Include="$(SteamworksExtractedDir)OSX-Linux-x64/libsteam_api.so" TargetFile="libsteam_api.so" />
+		<SteamNativeLibrary Include="$(SteamworksExtractedDir)OSX-Linux-x64/steam_api.bundle/Contents/MacOS/libsteam_api.dylib" TargetFile="libsteam_api.dylib" />
+		<SteamNativeLibrary Include="$(SteamworksExtractedDir)LICENSE.txt" TargetFile="Steamworks.NET-LICENSE.txt" />
+	</ItemGroup>
+
+	<Target Name="FetchSteamNativeLibraries" BeforeTargets="AssignTargetPaths" Condition="!Exists('$(SteamworksExtractedDir).complete')">
+		<DownloadFile SourceUrl="$(SteamworksStandaloneUrl)" DestinationFolder="$(SteamworksCacheDir)" DestinationFileName="standalone.zip" Retries="3" />
+
+		<GetFileHash Files="$(SteamworksCacheDir)standalone.zip" Algorithm="SHA256">
+			<Output TaskParameter="Hash" PropertyName="_SteamworksStandaloneHash" />
+		</GetFileHash>
+
+		<Delete Files="$(SteamworksCacheDir)standalone.zip" Condition="'$(_SteamworksStandaloneHash)' != '$(SteamworksStandaloneSha256)'" />
+		<Error Condition="'$(_SteamworksStandaloneHash)' != '$(SteamworksStandaloneSha256)'"
+			   Text="SHA-256 mismatch for $(SteamworksStandaloneUrl): expected $(SteamworksStandaloneSha256), got $(_SteamworksStandaloneHash)." />
+
+		<RemoveDir Directories="$(SteamworksExtractedDir)" />
+		<Unzip SourceFiles="$(SteamworksCacheDir)standalone.zip" DestinationFolder="$(SteamworksExtractedDir)" />
+		<Touch Files="$(SteamworksExtractedDir).complete" AlwaysCreate="true" />
+	</Target>
+
+	<Target Name="AddSteamNativeLibraries" BeforeTargets="AssignTargetPaths" DependsOnTargets="FetchSteamNativeLibraries">
+		<ItemGroup>
+			<None Include="@(SteamNativeLibrary)"
+				  Link="steam/%(SteamNativeLibrary.TargetFile)"
+				  CopyToOutputDirectory="PreserveNewest"
+				  CopyToPublishDirectory="PreserveNewest" />
+		</ItemGroup>
+	</Target>
 
 </Project>

@@ -24,14 +24,22 @@ jobs:
       - name: Build SDK solution
         run: dotnet build ModSDK.slnx -c Release
 
+      - name: Test tool
+        run: dotnet test ModSDK.slnx -c Release --no-build
+
       - name: Check generated example files
-        run: dotnet run -c Release --no-build --project tools/SlavRim.ModTool/SlavRim.ModTool.csproj -- sync-versions --check --root ExampleMod
+        run: dotnet run -c Release --no-build --project tools/SlavRim.ModTool/SlavRim.ModTool.csproj -- sync --check --root ExampleMod
 
       - name: Resolve package version
         id: package
         shell: pwsh
         run: |
-          $version = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF.Substring(11) } else { '0.2.5' }
+          $version = if ($env:GITHUB_REF -like 'refs/tags/v*') {
+            $env:GITHUB_REF.Substring(11)
+          } else {
+            ([xml](Get-Content Version.props)).Project.PropertyGroup.Version
+          }
+          if (-not $version) { throw "Could not determine the package version." }
           "version=$version" >> $env:GITHUB_OUTPUT
 
       - name: Validate ExampleMod package pins
@@ -67,6 +75,10 @@ jobs:
     name: Build and verify ExampleMod
     needs: sdk
     runs-on: windows-latest
+    env:
+      # A private package folder, so the freshly packed SDK is used even if a published
+      # package with the same version was cached.
+      NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
     steps:
       - uses: actions/checkout@v4
         with:
@@ -88,10 +100,10 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Build and verify all game versions
-        run: dotnet run --project tools/SlavRim.ModTool/SlavRim.ModTool.csproj -- verify --root ExampleMod --release
+        run: dotnet run --project tools/SlavRim.ModTool/SlavRim.ModTool.csproj -- verify --root ExampleMod
 
       - name: Package universal ExampleMod
-        run: dotnet run --project tools/SlavRim.ModTool/SlavRim.ModTool.csproj -- package --root ExampleMod --artifacts build/ExampleMod --output ../ExampleMod.zip
+        run: dotnet run --project tools/SlavRim.ModTool/SlavRim.ModTool.csproj -- package --root ExampleMod --output ../ExampleMod.zip
 
       - name: Upload ExampleMod zip
         uses: actions/upload-artifact@v4

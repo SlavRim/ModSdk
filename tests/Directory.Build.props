@@ -1,0 +1,3 @@
+<Project>
+	<!-- Standalone test projects: do not inherit settings from the mod or tool folders. -->
+</Project>

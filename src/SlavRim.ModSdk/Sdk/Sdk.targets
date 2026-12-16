@@ -1,10 +1,70 @@
 <Project>
 
-	<!-- Validate the selected configuration before compilation. -->
-	<Target Name="ValidateRimWorldBuild" BeforeTargets="PrepareForBuild">
+	<!--
+		Paths derived from ModName, AssetsDir, ModBuildDir and GameDir. They are set here rather
+		than in Sdk.props because Sdk.props is imported before the project body, so a value the
+		project sets (for example <ModName>My Mod</ModName> in MyMod.csproj) would not be seen yet.
+	-->
+	<PropertyGroup>
+		<AssetsDir>$([MSBuild]::EnsureTrailingSlash('$(AssetsDir)'))</AssetsDir>
+		<ModBuildDir>$([MSBuild]::EnsureTrailingSlash('$(ModBuildDir)'))</ModBuildDir>
+
+		<ModOutputPath>$(ModBuildDir)$(ModName)/</ModOutputPath>
+		<ModOutputVersionPath>$(ModOutputPath)$(GameVersion)/</ModOutputVersionPath>
+		<ModOutputAssembliesPath>$(ModOutputVersionPath)$(ModAssembliesFolder)</ModOutputAssembliesPath>
+
+		<GameModsPath Condition="'$(GameDir)' != ''">$(_GameDirWithSlash)Mods/</GameModsPath>
+		<GameModPath Condition="'$(GameModsPath)' != ''">$(GameModsPath)$(ModName)/</GameModPath>
+		<GameModAssembliesPath Condition="'$(GameModPath)' != ''">$(GameModPath)$(ModAssembliesFolder)</GameModAssembliesPath>
+
+		<!-- PackageId as the project sets it, before the .NET SDK defaults it to AssemblyName. -->
+		<ModPackageId Condition="'$(ModPackageId)' == ''">$(PackageId)</ModPackageId>
+	</PropertyGroup>
+
+	<!--
+		Deterministic output paths. The compiler embeds the source and PDB paths in the PDB and
+		the DLL. Mapping the mod root to /_/, and the NuGet package folder (Krafs.Publicizer
+		compiles a source file from it) to /_nuget/, makes a build independent of where the mod
+		is checked out and of the user profile, so the same commit gives byte-identical
+		assemblies on any machine. On for release builds; debug builds keep real paths so
+		debuggers find the sources. Set DeterministicPaths to true or false to override.
+	-->
+	<PropertyGroup>
+		<DeterministicPaths Condition="'$(DeterministicPaths)' == '' and '$(IsDebugBuild)' != 'true'">true</DeterministicPaths>
+		<_ModRootPathMap Condition="'$(DeterministicPaths)' == 'true' and '$(ModRoot)' != ''">$([MSBuild]::NormalizeDirectory('$(ModRoot)'))=/_/</_ModRootPathMap>
+		<_ModRootPathMap Condition="'$(DeterministicPaths)' == 'true' and '$(NuGetPackageRoot)' != ''">$(_ModRootPathMap),$([MSBuild]::NormalizeDirectory('$(NuGetPackageRoot)'))=/_nuget/</_ModRootPathMap>
+		<PathMap Condition="'$(_ModRootPathMap)' != '' and '$(PathMap)' != ''">$(PathMap),$(_ModRootPathMap)</PathMap>
+		<PathMap Condition="'$(_ModRootPathMap)' != '' and '$(PathMap)' == ''">$(_ModRootPathMap)</PathMap>
+	</PropertyGroup>
+
+	<!--
+		Deploy and CleanDeployedMod overwrite or delete $(GameModPath). Refuse when that folder
+		is, contains, or sits inside the mod source, or looks like a source checkout, so a
+		repository cloned into the game's Mods folder can never be wiped.
+	-->
+	<Target Name="ValidateGameModPath"
+			Condition="'$(GameModPath)' != '' and ('$(Deploy)' == 'true' or '$(CleanDeployedMod)' == 'true')">
 
 		<PropertyGroup>
-			<_GameVersionText Condition="'$(GameDir)' != '' and Exists('$(GameDir)Version.txt')">$([System.IO.File]::ReadAllText('$(GameDir)Version.txt').Trim())</_GameVersionText>
+			<_GameModFullPath>$([MSBuild]::NormalizeDirectory('$(GameModPath)').ToLowerInvariant())</_GameModFullPath>
+			<_ModRootFullPath>$([MSBuild]::NormalizeDirectory('$(ModRoot)').ToLowerInvariant())</_ModRootFullPath>
+			<_ModOutputFullPath>$([MSBuild]::NormalizeDirectory('$(ModOutputPath)').ToLowerInvariant())</_ModOutputFullPath>
+
+			<_GameModPathReason Condition="$(_ModRootFullPath.StartsWith('$(_GameModFullPath)'))">it contains the mod source ($(ModRoot))</_GameModPathReason>
+			<_GameModPathReason Condition="'$(_GameModPathReason)' == '' and $(_GameModFullPath.StartsWith('$(_ModRootFullPath)'))">it is inside the mod source ($(ModRoot))</_GameModPathReason>
+			<_GameModPathReason Condition="'$(_GameModPathReason)' == '' and $(_ModOutputFullPath.StartsWith('$(_GameModFullPath)'))">it contains the build output ($(ModOutputPath))</_GameModPathReason>
+			<_GameModPathReason Condition="'$(_GameModPathReason)' == '' and (Exists('$(GameModPath).git') or Exists('$(GameModPath)versions.json'))">it looks like a source checkout (.git or versions.json found)</_GameModPathReason>
+		</PropertyGroup>
+
+		<Error Condition="'$(_GameModPathReason)' != ''"
+			   Text="Refusing to deploy to or clean '$(GameModPath)': $(_GameModPathReason). Deploying replaces that folder. Keep the repository outside the game's Mods folder, or set ModName or GameDir so the deploy target is a different folder." />
+
+	</Target>
+
+	<!-- Validate the selected configuration before compilation. -->
+	<Target Name="ValidateRimWorldBuild" BeforeTargets="PrepareForBuild" DependsOnTargets="ValidateGameModPath">
+
+		<PropertyGroup>
 			<_LoadFoldersText Condition="Exists('$(AssetsDir)LoadFolders.xml')">$([System.IO.File]::ReadAllText('$(AssetsDir)LoadFolders.xml'))</_LoadFoldersText>
 			<_AboutText Condition="Exists('$(AssetsDir)About/About.xml')">$([System.IO.File]::ReadAllText('$(AssetsDir)About/About.xml'))</_AboutText>
 		</PropertyGroup>
@@ -16,50 +76,69 @@
 			   Text="No game version selected. Use a configuration such as 1.6_DEBUG, or set GameVersion (for example: dotnet build -p:GameVersion=1.6)." />
 
 		<Error Condition="'$(RimWorldVersions)' == ''"
-			   Text="Version metadata is missing. Run: rim-mod-tool sync-versions" />
+			   Text="Version metadata is missing. Run: rim-mod-tool sync" />
 
 		<Error Condition="'$(RimWorldTargetFramework)' == ''"
-			   Text="Unsupported game version '$(GameVersion)'. Supported versions: $(RimWorldSupportedVersions). Add an entry to versions.json and run: rim-mod-tool sync-versions" />
+			   Text="Unsupported game version '$(GameVersion)'. Supported versions: $(RimWorldSupportedVersions). Add an entry to versions.json and run: rim-mod-tool sync" />
 
 		<Error Condition="'$(_LoadFoldersText)' != '' and !$([System.String]::Copy('$(_LoadFoldersText)').Contains('&lt;v$(GameVersion)&gt;'))"
-			   Text="LoadFolders.xml has no entry for game $(GameVersion). Run: rim-mod-tool sync-versions" />
+			   Text="LoadFolders.xml has no entry for game $(GameVersion). Run: rim-mod-tool sync" />
 
 		<Error Condition="'$(_AboutText)' != '' and !$([System.String]::Copy('$(_AboutText)').Contains('&lt;li&gt;$(GameVersion)&lt;/li&gt;'))"
-			   Text="About.xml does not list game $(GameVersion). Run: rim-mod-tool sync-versions" />
+			   Text="About.xml does not list game $(GameVersion). Run: rim-mod-tool sync" />
 
-		<Error Condition="'$(UseLocalGameAssemblies)' == 'true' and '$(RimWorldLocalRefsSupported)' == 'true' and '$(RimWorldDir)' == ''"
-			   Text="UseLocalGameAssemblies=true but no game install is configured for game $(GameVersion). Add a RimWorldInstall item and matching Choose block for $(GameVersion) in LocalPaths.props, or run: rim-mod-tool setup." />
+		<Error Condition="'$(_AboutText)' != '' and '$(ModPackageId)' != '' and !$([System.String]::Copy('$(_AboutText)').Contains('&lt;packageId&gt;$(ModPackageId)&lt;/packageId&gt;'))"
+			   Text="About.xml packageId does not match the project's PackageId '$(ModPackageId)'. Run: rim-mod-tool sync" />
 
-		<Error Condition="'$(UseLocalGameAssemblies)' == 'true' and '$(RimWorldLocalRefsSupported)' == 'true' and '$(RimWorldDir)' != '' and !Exists('$(RimWorldAssembliesDir)')"
-			   Text="UseLocalGameAssemblies=true but no managed assemblies were found at '$(RimWorldAssembliesDir)'. Check the RimWorldInstall/Choose entry for $(GameVersion) in LocalPaths.props." />
+		<Warning Condition="'$(RimWorldDir)' != ''"
+				 Text="RimWorldDir is no longer used; set GameDir instead (LocalPaths.props, -p:GameDir, or GAME_DIR). rim-mod-tool setup --force rewrites LocalPaths.props." />
+
+		<Error Condition="'$(UseLocalGameAssemblies)' == 'true' and '$(RimWorldLocalRefsSupported)' == 'true' and '$(GameDir)' == ''"
+			   Text="UseLocalGameAssemblies=true but no game install is configured for game $(GameVersion). Set GameDir for $(GameVersion) in LocalPaths.props, or run: rim-mod-tool setup." />
+
+		<Error Condition="'$(UseLocalGameAssemblies)' == 'true' and '$(RimWorldLocalRefsSupported)' == 'true' and '$(GameDir)' != '' and '$(_GameDirMatchesVersion)' != 'true'"
+			   Text="UseLocalGameAssemblies=true but GameDir '$(GameDir)' is game $(_GameDirVersionText), not $(GameVersion). Point GameDir at the matching game install." />
+
+		<Error Condition="'$(UseLocalGameAssemblies)' == 'true' and '$(RimWorldLocalRefsSupported)' == 'true' and '$(GameDir)' != '' and !Exists('$(RimWorldAssembliesDir)Assembly-CSharp.dll')"
+			   Text="UseLocalGameAssemblies=true but Assembly-CSharp.dll was not found in '$(RimWorldAssembliesDir)'. Check GameDir for $(GameVersion) in LocalPaths.props." />
 
 		<Warning Condition="'$(UseLocalGameAssemblies)' == 'true' and '$(RimWorldLocalRefsSupported)' != 'true'"
 				 Text="Local game assemblies are not supported for game $(GameVersion); using NuGet reference assemblies instead." />
 
-		<Warning Condition="'$(Deploy)' == 'true' and ('$(GameDir)' == '' or !Exists('$(GameDir)'))"
-				 Text="Deploy=true but GameDir is not set or does not exist for game $(GameVersion); skipping deploy. Configure GameDir in the matching LocalPaths.props When block, or run: rim-mod-tool setup." />
+		<Warning Condition="'$(Deploy)' == 'true' and '$(GameDir)' != '' and !Exists('$(GameDir)')"
+				 Text="GameDir '$(GameDir)' does not exist; skipping deploy. Fix GameDir for $(GameVersion) in LocalPaths.props, or set Deploy=false." />
 
-		<Error Condition="'$(Deploy)' == 'true' and '$(_GameVersionText)' != '' and !$([System.String]::Copy('$(_GameVersionText)').StartsWith('$(GameVersion)'))"
-			   Text="Refusing to deploy a $(GameVersion) build into '$(GameDir)' (installed version: $(_GameVersionText)). Point GameDir at the matching game install." />
+		<Message Importance="normal" Condition="'$(Deploy)' == 'true' and '$(GameDir)' == ''"
+				 Text="No GameDir for game $(GameVersion); skipping deploy." />
+
+		<Error Condition="'$(Deploy)' == 'true' and '$(_GameDirMatchesVersion)' != 'true' and '$(_GameDirVersionText)' != ''"
+			   Text="Refusing to deploy a $(GameVersion) build into '$(GameDir)' (installed version: $(_GameDirVersionText)). Point GameDir at the matching game install, or set Deploy=false." />
 
 		<Message Importance="high" Text="$(ModName) | game $(GameVersion) | $(RimWorldTargetFramework) | $(Configuration) | refs: $(RimWorldRefSource)" />
 
 	</Target>
 
-	<!-- Git metadata for the startup banner and build-info.json. -->
+	<!--
+		Git metadata for the startup banner and build-info.json. The commit is embedded in the
+		assembly, so it is always 12 hex digits (git's default length depends on the clone).
+	-->
 	<Target Name="GetGitCommit" Condition="'$(GitCommit)' == ''">
-		<Exec Command="git rev-parse --short HEAD"
+		<Exec Command="git rev-parse --short=12 HEAD"
 			  WorkingDirectory="$(ModRoot)"
 			  ConsoleToMSBuild="true"
 			  IgnoreExitCode="true"
+			  EchoOff="true"
 			  StandardOutputImportance="low"
 			  StandardErrorImportance="low">
 			<Output TaskParameter="ConsoleOutput" ItemName="_GitOutput" />
+			<Output TaskParameter="ExitCode" PropertyName="_GitExitCode" />
 		</Exec>
 
 		<PropertyGroup>
-			<_GitCommitRaw>@(_GitOutput)</_GitCommitRaw>
-			<GitCommit Condition="'$(_GitCommitRaw)' != ''">$([System.String]::Copy('$(_GitCommitRaw)').Trim())</GitCommit>
+			<!-- ConsoleOutput includes stderr: use it only when git succeeded. -->
+			<_GitCommitRaw Condition="'$(_GitExitCode)' == '0'">@(_GitOutput)</_GitCommitRaw>
+			<_GitCommitRaw>$([System.String]::Copy('$(_GitCommitRaw)').Trim())</_GitCommitRaw>
+			<GitCommit Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(_GitCommitRaw)', '^[0-9a-f]+$'))">$(_GitCommitRaw)</GitCommit>
 			<GitCommit Condition="'$(GitCommit)' == ''">unknown</GitCommit>
 		</PropertyGroup>
 	</Target>
@@ -93,7 +172,16 @@
 
 	</Target>
 
-	<!-- Package into build/<ModName>/ as the game expects. -->
+	<!--
+		Package into build/<ModName>/ as the game expects.
+
+		The folder is updated incrementally, never wiped, so the output of other game versions
+		stays in place when only one version is built:
+		  - root content mirrors Assets/: changed files are copied, files deleted from Assets/
+		    are removed;
+		  - <version>/Assemblies/ mirrors the current version's build output;
+		  - other versions' Assemblies/ folders and build-info.json files are left alone.
+	-->
 	<Target Name="PackageMod"
 			AfterTargets="Build"
 			DependsOnTargets="GetGitCommit"
@@ -101,48 +189,72 @@
 
 		<ItemGroup>
 			<!-- Assemblies are copied from the build output; ignore legacy Assets/<version>/Assemblies links. -->
-			<_ModAsset Include="$(AssetsDir)**/*" Exclude="$(AssetsDir)**/Assemblies/**" Condition="Exists('$(AssetsDir)')" />
-			<_ModAssembly Include="$(OutputPath)**/*" Exclude="$(OutputPath)**/*.deps.json" />
+			<__ModAssetGlob Include="$(AssetsDir)**/*" Exclude="$(AssetsDir)**/$(ModAssembliesFolder)**" Condition="Exists('$(AssetsDir)')" />
+			<_ModAsset Include="@(__ModAssetGlob)" ModRelativePath="%(RecursiveDir)%(Filename)%(Extension)" />
+
+			<!-- Everything in the output that is not a build product of some game version. -->
+			<__ModOutputAssetGlob Include="$(ModOutputPath)**/*" Exclude="$(ModOutputPath)*/$(ModAssembliesFolder)**;$(ModOutputPath)*/build-info.json" />
+			<_ModOutputAsset Include="@(__ModOutputAssetGlob)" ModRelativePath="%(RecursiveDir)%(Filename)%(Extension)" />
+			<_ModStaleAsset Include="@(_ModOutputAsset)" />
+			<_ModStaleAsset Remove="@(_ModAsset)" MatchOnMetadata="ModRelativePath" MatchOnMetadataOptions="PathLike" />
+
+			<__ModAssemblyGlob Include="$(OutputPath)**/*" Exclude="$(OutputPath)**/*.deps.json" />
+			<_ModAssembly Include="@(__ModAssemblyGlob)" ModRelativePath="%(RecursiveDir)%(Filename)%(Extension)" />
+			<__ModOutputAssemblyGlob Include="$(ModOutputAssembliesPath)**/*" />
+			<_ModOutputAssembly Include="@(__ModOutputAssemblyGlob)" ModRelativePath="%(RecursiveDir)%(Filename)%(Extension)" />
+			<_ModStaleAssembly Include="@(_ModOutputAssembly)" />
+			<_ModStaleAssembly Remove="@(_ModAssembly)" MatchOnMetadata="ModRelativePath" MatchOnMetadataOptions="PathLike" />
 		</ItemGroup>
 
-		<RemoveDir Directories="$(ModOutputAssembliesPath)" />
+		<Delete Files="@(_ModStaleAsset);@(_ModStaleAssembly)" />
 		<MakeDir Directories="$(ModOutputPath);$(ModOutputAssembliesPath)" />
 
 		<Copy SourceFiles="@(_ModAsset)"
-			  DestinationFiles="@(_ModAsset->'$(ModOutputPath)%(RecursiveDir)%(Filename)%(Extension)')"
+			  DestinationFiles="@(_ModAsset->'$(ModOutputPath)%(ModRelativePath)')"
 			  SkipUnchangedFiles="true"
 			  Condition="'@(_ModAsset)' != ''" />
 
 		<Copy SourceFiles="@(_ModAssembly)"
-			  DestinationFiles="@(_ModAssembly->'$(ModOutputAssembliesPath)%(RecursiveDir)%(Filename)%(Extension)')"
+			  DestinationFiles="@(_ModAssembly->'$(ModOutputAssembliesPath)%(ModRelativePath)')"
 			  SkipUnchangedFiles="true"
 			  Condition="'@(_ModAssembly)' != ''" />
 
 		<PropertyGroup>
-			<_BuiltAtUtc>$([System.DateTime]::UtcNow.ToString('o'))</_BuiltAtUtc>
+			<!-- The compile time of the assembly, so a no-op build leaves build-info.json untouched. -->
+			<_BuiltAtUtc Condition="Exists('$(TargetPath)')">$([System.IO.File]::GetLastWriteTime('$(TargetPath)').ToUniversalTime().ToString('o'))</_BuiltAtUtc>
 			<_BuildInfoJson>{"mod":"$(ModName)","gameVersion":"$(GameVersion)","targetFramework":"$(RimWorldTargetFramework)","configuration":"$(Configuration)","commit":"$(GitCommit)","builtAtUtc":"$(_BuiltAtUtc)"}</_BuildInfoJson>
 		</PropertyGroup>
 
-		<WriteLinesToFile File="$(ModOutputVersionPath)build-info.json" Lines="$(_BuildInfoJson)" Overwrite="true" />
+		<WriteLinesToFile File="$(ModOutputVersionPath)build-info.json" Lines="$(_BuildInfoJson)" Overwrite="true" WriteOnlyWhenDifferent="true" />
 
 		<Message Importance="high" Text="Packaged $(ModName) $(GameVersion) -> $(ModOutputVersionPath)" />
 
 	</Target>
 
-	<!-- Copy the packaged mod into the game Mods folder. Opt-in through -p:Deploy=true. -->
+	<!--
+		Mirror the packaged mod into the game Mods folder. On by default when GameDir is known;
+		opt out with -p:Deploy=false.
+		Only changed files are copied and files no longer in build/<ModName>/ are removed.
+	-->
 	<Target Name="DeployMod"
 			AfterTargets="PackageMod"
+			DependsOnTargets="ValidateGameModPath"
 			Condition="'$(Deploy)' == 'true' and '$(GameModPath)' != '' and Exists('$(GameDir)') and '$(DesignTimeBuild)' != 'true'">
 
 		<ItemGroup>
-			<_DeployFile Include="$(ModOutputPath)**/*" />
+			<__DeployFileGlob Include="$(ModOutputPath)**/*" />
+			<_DeployFile Include="@(__DeployFileGlob)" ModRelativePath="%(RecursiveDir)%(Filename)%(Extension)" />
+			<__DeployedFileGlob Include="$(GameModPath)**/*" />
+			<_DeployedFile Include="@(__DeployedFileGlob)" ModRelativePath="%(RecursiveDir)%(Filename)%(Extension)" />
+			<_DeployStaleFile Include="@(_DeployedFile)" />
+			<_DeployStaleFile Remove="@(_DeployFile)" MatchOnMetadata="ModRelativePath" MatchOnMetadataOptions="PathLike" />
 		</ItemGroup>
 
-		<RemoveDir Directories="$(GameModPath)" />
+		<Delete Files="@(_DeployStaleFile)" />
 		<MakeDir Directories="$(GameModPath)" />
 
 		<Copy SourceFiles="@(_DeployFile)"
-			  DestinationFiles="@(_DeployFile->'$(GameModPath)%(RecursiveDir)%(Filename)%(Extension)')"
+			  DestinationFiles="@(_DeployFile->'$(GameModPath)%(ModRelativePath)')"
 			  SkipUnchangedFiles="true"
 			  Condition="'@(_DeployFile)' != ''" />
 
@@ -151,7 +263,10 @@
 	</Target>
 
 	<!-- Remove only the current version's output. Other versions stay built. -->
-	<Target Name="CleanModOutput" AfterTargets="Clean" Condition="'$(DesignTimeBuild)' != 'true'">
+	<Target Name="CleanModOutput"
+			AfterTargets="Clean"
+			DependsOnTargets="ValidateGameModPath"
+			Condition="'$(DesignTimeBuild)' != 'true'">
 		<RemoveDir Directories="$(ModOutputVersionPath)" Condition="'$(ModOutputVersionPath)' != ''" />
 		<RemoveDir Directories="$(GameModPath)" Condition="'$(CleanDeployedMod)' == 'true' and '$(GameModPath)' != ''" />
 	</Target>

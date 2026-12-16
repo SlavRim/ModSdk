@@ -1,5 +1,7 @@
+using System.CommandLine;
 using System.Text.Json;
 using System.Xml.Linq;
+using SlavRim.ModTool.Cli;
 using SlavRim.ModTool.Infrastructure;
 using SlavRim.ModTool.Models;
 
@@ -7,47 +9,122 @@ namespace SlavRim.ModTool.Commands;
 
 public static class VerifyCommand
 {
-    public static int Run(RepoLayout repo, CommandLine cli)
+    private static readonly Option<string[]> Versions =
+        CommonOptions.Versions("Game versions to verify (repeatable or comma-separated). Defaults to every version in versions.json.");
+
+    private static readonly Option<BuildConfiguration> Configuration = CommonOptions.Configuration(BuildConfiguration.Release);
+
+    private static readonly Option<bool> NoBuild = new("--no-build")
     {
+        Description = "Check the existing build/<ModName>/ output without building first.",
+    };
+
+    public static Command Create() =>
+        new Command("verify", "Build game versions and check the packaged output: About.xml, LoadFolders.xml, assemblies, build-info.json, and language XML.")
+            .With(Versions, Configuration, NoBuild, CommonOptions.AllowExperimental, CommonOptions.Refs, CommonOptions.Dotnet)
+            .WithAction(Run);
+
+    private static int Run(ParseResult result)
+    {
+        var repo = CommonOptions.Repo(result);
         var table = VersionTableStore.Load(repo.VersionsFile);
         table.Validate();
 
-        var versions = CommandLineHelpers.ResolveVersions(cli, table);
-        var dotnet = DotnetLocator.Resolve(cli.Get("dotnet"));
-        var release = cli.Has("release");
-        var noBuild = cli.Has("no-build");
-        var localRefs = cli.Has("local-refs");
-        var allowExperimental = cli.Has("allow-experimental");
+        var options = new ModVerifier.Options(
+            new BuildSettings(result.GetValue(Configuration), Deploy: false, result.GetValue(CommonOptions.Refs)),
+            Build: !result.GetValue(NoBuild),
+            AllowExperimental: result.GetValue(CommonOptions.AllowExperimental));
 
-        var errors = new List<string>();
+        var versions = CommonOptions.ResolveVersions(table, result.GetValue(Versions));
+        return ModVerifier.Verify(repo, CommonOptions.DotnetPath(result), versions, options) ? 0 : 1;
+    }
+}
 
-        if (!noBuild)
+public static class ModVerifier
+{
+    /// <param name="Settings">How to build; its configuration is also the one the output is checked against.</param>
+    public sealed record Options(BuildSettings Settings, bool Build, bool AllowExperimental);
+
+    /// <summary>Optionally builds, then checks the packaged output. Returns false if a required check failed.</summary>
+    public static bool Verify(RepoLayout repo, string dotnet, IReadOnlyList<VersionDefinition> versions, Options options)
+    {
+        var failures = new List<Failure>();
+
+        if (options.Build)
         {
             foreach (var version in versions)
             {
                 try
                 {
-                    BuildService.Build(repo, version, dotnet, release, false, localRefs);
+                    BuildService.Build(repo, version, dotnet, options.Settings with { Deploy = false });
                 }
-                catch (Exception exception)
+                catch (ToolException exception)
                 {
-                    errors.Add($"{version.Version}: {exception.Message}");
+                    failures.Add(new Failure(version.Version, exception.Message));
                 }
             }
         }
 
+        var properties = repo.Properties(dotnet);
+        var modRoot = properties.ModOutputDir;
+
         Console.WriteLine();
-        Console.WriteLine("Checking packaged output...");
+        Console.WriteLine($"Checking packaged output in {modRoot}...");
 
-        var modRoot = repo.ModOutputDir;
+        CheckAbout(modRoot, versions, failures);
+        CheckLoadFolders(modRoot, versions, failures);
+
+        foreach (var version in versions)
+        {
+            CheckVersion(properties, version, options.Settings.Configuration, failures);
+        }
+
+        CheckLanguages(modRoot, failures);
+
+        Console.WriteLine();
+        var experimental = versions.Where(version => version.Experimental).Select(version => version.Version).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var fatal = options.AllowExperimental
+            ? failures.Where(failure => failure.Version is null || !experimental.Contains(failure.Version)).ToList()
+            : failures;
+
+        if (fatal.Count > 0)
+        {
+            Console.WriteLine($"{fatal.Count} check(s) failed.");
+            return false;
+        }
+
+        if (fatal.Count < failures.Count)
+        {
+            Console.WriteLine("Experimental failures were ignored.");
+            Console.WriteLine(
+                $"All required checks passed for: {string.Join(", ", versions.Where(version => !version.Experimental).Select(version => version.Version))}");
+            return true;
+        }
+
+        Console.WriteLine($"All checks passed for: {string.Join(", ", versions.Select(version => version.Version))}");
+        return true;
+    }
+
+    /// <summary>A failed check; <see cref="Version"/> is set when the failure concerns one game version only.</summary>
+    private sealed record Failure(string? Version, string Message);
+
+    private static void Fail(List<Failure> failures, string? version, string message)
+    {
+        failures.Add(new Failure(version, message));
+        Report(false, message);
+    }
+
+    private static void CheckAbout(string modRoot, IReadOnlyList<VersionDefinition> versions, List<Failure> failures)
+    {
         var aboutPath = Path.Combine(modRoot, "About", "About.xml");
-        var loadFoldersPath = Path.Combine(modRoot, "LoadFolders.xml");
-
-        if (File.Exists(aboutPath))
+        if (!File.Exists(aboutPath))
+        {
+            Fail(failures, null, "missing About/About.xml");
+        }
+        else
         {
             Report(true, "About/About.xml exists");
-            var about = XDocument.Load(aboutPath);
-            var supported = about
+            var supported = XDocument.Load(aboutPath)
                 .Descendants("supportedVersions")
                 .Elements("li")
                 .Select(element => element.Value.Trim())
@@ -61,140 +138,62 @@ public static class VerifyCommand
                 }
                 else
                 {
-                    errors.Add($"About.xml does not list {version.Version}");
-                    Report(false, $"About.xml does not list {version.Version}");
+                    Fail(failures, version.Version, $"About.xml does not list {version.Version}");
                 }
             }
         }
-        else
-        {
-            errors.Add("missing About/About.xml");
-            Report(false, "missing About/About.xml");
-        }
 
-        var previewPath = Path.Combine(modRoot, "About", "Preview.png");
-        if (File.Exists(previewPath))
+        // Optional: RimWorld and the Workshop fall back to a default image.
+        if (File.Exists(Path.Combine(modRoot, "About", "Preview.png")))
         {
             Report(true, "About/Preview.png exists");
         }
         else
         {
-            errors.Add("missing About/Preview.png");
-            Report(false, "missing About/Preview.png");
+            Info("no About/Preview.png (optional)");
         }
+    }
 
-        if (File.Exists(loadFoldersPath))
+    private static void CheckLoadFolders(string modRoot, IReadOnlyList<VersionDefinition> versions, List<Failure> failures)
+    {
+        var loadFoldersPath = Path.Combine(modRoot, "LoadFolders.xml");
+        if (!File.Exists(loadFoldersPath))
         {
-            Report(true, "LoadFolders.xml exists");
-            var loadFolders = XDocument.Load(loadFoldersPath);
-            foreach (var version in versions)
-            {
-                var node = loadFolders
-                    .Descendants($"v{version.Version}")
-                    .FirstOrDefault();
-
-                if (node is null)
-                {
-                    errors.Add($"LoadFolders.xml has no v{version.Version} entry");
-                    Report(false, $"LoadFolders.xml has no v{version.Version} entry");
-                    continue;
-                }
-
-                foreach (var entry in node.Elements("li"))
-                {
-                    var name = entry.Value.Trim();
-                    var path = name == "/" ? modRoot : Path.Combine(modRoot, name);
-                    if (Directory.Exists(path))
-                    {
-                        Report(true, $"LoadFolders v{version.Version} -> {name}");
-                    }
-                    else
-                    {
-                        errors.Add($"LoadFolders v{version.Version} references missing folder '{name}'");
-                        Report(false, $"LoadFolders v{version.Version} references missing folder '{name}'");
-                    }
-                }
-            }
-        }
-        else
-        {
-            errors.Add("missing LoadFolders.xml");
-            Report(false, "missing LoadFolders.xml");
+            Fail(failures, null, "missing LoadFolders.xml");
+            return;
         }
 
+        Report(true, "LoadFolders.xml exists");
+        var loadFolders = XDocument.Load(loadFoldersPath);
         foreach (var version in versions)
         {
-            errors.AddRange(VerifyVersion(repo, version, modRoot));
-        }
-
-        var languages = Path.Combine(modRoot, "Languages");
-        if (Directory.Exists(languages))
-        {
-            foreach (var file in Directory.EnumerateFiles(languages, "*.xml", SearchOption.AllDirectories))
+            var node = loadFolders.Descendants($"v{version.Version}").FirstOrDefault();
+            if (node is null)
             {
-                try
+                Fail(failures, version.Version, $"LoadFolders.xml has no v{version.Version} entry");
+                continue;
+            }
+
+            foreach (var entry in node.Elements("li"))
+            {
+                var name = entry.Value.Trim();
+                var path = name == "/" ? modRoot : Path.Combine(modRoot, name);
+                if (Directory.Exists(path))
                 {
-                    XDocument.Load(file);
-                    Report(true, $"language XML: {Path.GetFileName(file)}");
+                    Report(true, $"LoadFolders v{version.Version} -> {name}");
                 }
-                catch (Exception exception)
+                else
                 {
-                    errors.Add($"language XML is invalid: {file}: {exception.Message}");
-                    Report(false, $"language XML is invalid: {file}");
+                    Fail(failures, version.Version, $"LoadFolders v{version.Version} references missing folder '{name}'");
                 }
             }
         }
-
-        Console.WriteLine();
-        var fatalErrors = allowExperimental
-            ? errors.Where(error => !IsExperimentalError(error, versions)).ToList()
-            : errors;
-
-        if (fatalErrors.Count > 0)
-        {
-            Console.WriteLine($"{fatalErrors.Count} check(s) failed.");
-            return 1;
-        }
-
-        if (allowExperimental && fatalErrors.Count < errors.Count)
-        {
-            Console.WriteLine("Experimental failures were ignored.");
-            Console.WriteLine(
-                $"All required checks passed for: {string.Join(", ", versions.Where(version => !version.Experimental).Select(version => version.Version))}");
-            return 0;
-        }
-
-        Console.WriteLine($"All checks passed for: {string.Join(", ", versions.Select(version => version.Version))}");
-        return 0;
     }
 
-    private static bool IsExperimentalError(string error, IReadOnlyList<VersionDefinition> versions)
+    private static void CheckVersion(ModProperties properties, VersionDefinition version, BuildConfiguration configurationKind, List<Failure> failures)
     {
-        foreach (var version in versions.Where(version => version.Experimental))
-        {
-            if (error.StartsWith($"{version.Version}:", StringComparison.Ordinal)
-                || error.StartsWith($"LoadFolders v{version.Version} ", StringComparison.Ordinal))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static IEnumerable<string> VerifyVersion(RepoLayout repo, VersionDefinition version, string modRoot)
-    {
-        var errors = new List<string>();
-        var versionRoot = repo.VersionOutputDir(version.Version);
-        var assemblies = Path.Combine(versionRoot, "Assemblies");
-        var names = new[]
-        {
-            $"{repo.AssemblyName}.dll",
-            $"{repo.AssemblyName}.pdb",
-            $"{repo.AssemblyName}.xml",
-        };
-
-        foreach (var name in names)
+        var assemblies = properties.VersionAssemblyDir(version.Version);
+        foreach (var name in new[] { ".dll", ".pdb", ".xml" }.Select(extension => properties.AssemblyName + extension))
         {
             var path = Path.Combine(assemblies, name);
             if (File.Exists(path))
@@ -203,24 +202,20 @@ public static class VerifyCommand
             }
             else
             {
-                errors.Add($"{version.Version}: missing {path}");
-                Report(false, $"{version.Version}: missing {path}");
+                Fail(failures, version.Version, $"{version.Version}: missing {path}");
             }
         }
 
-        var deps = Path.Combine(assemblies, $"{repo.AssemblyName}.deps.json");
-        if (File.Exists(deps))
+        if (File.Exists(Path.Combine(assemblies, $"{properties.AssemblyName}.deps.json")))
         {
-            errors.Add($"{version.Version}: {repo.AssemblyName}.deps.json should not be shipped in Assemblies");
-            Report(false, $"{version.Version}: {repo.AssemblyName}.deps.json should not be shipped");
+            Fail(failures, version.Version, $"{version.Version}: {properties.AssemblyName}.deps.json should not be shipped in Assemblies");
         }
 
-        var infoPath = Path.Combine(versionRoot, "build-info.json");
+        var infoPath = Path.Combine(properties.VersionOutputDir(version.Version), "build-info.json");
         if (!File.Exists(infoPath))
         {
-            errors.Add($"{version.Version}: missing build-info.json");
-            Report(false, $"{version.Version}: missing build-info.json");
-            return errors;
+            Fail(failures, version.Version, $"{version.Version}: missing build-info.json");
+            return;
         }
 
         try
@@ -231,40 +226,65 @@ public static class VerifyCommand
             var targetFramework = root.GetProperty("targetFramework").GetString();
             var configuration = root.GetProperty("configuration").GetString() ?? string.Empty;
             var commit = root.TryGetProperty("commit", out var commitElement) ? commitElement.GetString() : null;
+            var expectedConfiguration = BuildService.Configuration(version, configurationKind);
+            var before = failures.Count;
 
             if (!string.Equals(gameVersion, version.Version, StringComparison.Ordinal))
             {
-                errors.Add($"{version.Version}: build-info.json says gameVersion={gameVersion}");
-                Report(false, $"{version.Version}: build-info.json says gameVersion={gameVersion}");
+                Fail(failures, version.Version, $"{version.Version}: build-info.json says gameVersion={gameVersion}");
             }
 
             if (!string.Equals(targetFramework, version.TargetFramework, StringComparison.Ordinal))
             {
-                errors.Add($"{version.Version}: expected {version.TargetFramework}, build-info.json says {targetFramework}");
-                Report(false, $"{version.Version}: expected {version.TargetFramework}, build-info.json says {targetFramework}");
+                Fail(failures, version.Version, $"{version.Version}: expected {version.TargetFramework}, build-info.json says {targetFramework}");
             }
 
-            var configurationMatches =
-                configuration.StartsWith(version.Version, StringComparison.Ordinal);
-
-            if (!configurationMatches)
+            if (!string.Equals(configuration, expectedConfiguration, StringComparison.Ordinal))
             {
-                errors.Add($"{version.Version}: build-info.json configuration={configuration}");
-                Report(false, $"{version.Version}: build-info.json configuration={configuration}");
+                var hint = $"build with -c {configurationKind}, or verify with -c {(configurationKind == BuildConfiguration.Release ? BuildConfiguration.Debug : BuildConfiguration.Release)}";
+                Fail(failures, version.Version, $"{version.Version}: built as {configuration}, expected {expectedConfiguration} ({hint})");
             }
 
-            if (!errors.Any(error => error.Contains("build-info.json", StringComparison.Ordinal)))
+            if (failures.Count == before)
             {
                 Report(true, $"{version.Version}: build-info.json ({configuration}, {targetFramework}, {commit})");
             }
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is JsonException or KeyNotFoundException or InvalidOperationException)
         {
-            errors.Add($"{version.Version}: build-info.json is invalid: {exception.Message}");
-            Report(false, $"{version.Version}: build-info.json is invalid");
+            Fail(failures, version.Version, $"{version.Version}: build-info.json is invalid: {exception.Message}");
+        }
+    }
+
+    private static void CheckLanguages(string modRoot, List<Failure> failures)
+    {
+        var languages = Path.Combine(modRoot, "Languages");
+        if (!Directory.Exists(languages))
+        {
+            return;
         }
 
-        return errors;
+        foreach (var file in Directory.EnumerateFiles(languages, "*.xml", SearchOption.AllDirectories))
+        {
+            try
+            {
+                XDocument.Load(file);
+                Report(true, $"language XML: {Path.GetRelativePath(languages, file)}");
+            }
+            catch (Exception exception) when (exception is System.Xml.XmlException or IOException)
+            {
+                Fail(failures, null, $"language XML is invalid: {file}: {exception.Message}");
+            }
+        }
+    }
+
+    private static void Info(string message)
+    {
+        var original = Console.ForegroundColor;
+        Console.ForegroundColor = ConsoleColor.DarkGray;
+        Console.Write("INFO ");
+        Console.ForegroundColor = original;
+        Console.WriteLine(message);
     }
 
     private static void Report(bool success, string message)

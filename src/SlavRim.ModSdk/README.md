@@ -33,6 +33,12 @@ Then use it as the project SDK:
 The mod root is the folder containing `versions.json`. Generated files live in
 `Generated/` and are produced by `SlavRim.ModTool`.
 
+A build packages the mod into `build/<ModName>/`, updating it incrementally: files
+deleted from `Assets/` are removed, and the output of other game versions is kept, so
+the folder holds every version built so far. `-p:Deploy=true` mirrors that folder into
+`<GameDir>/Mods/<ModName>/`. The SDK refuses to deploy into a folder that contains or is
+inside the mod source, or that holds a `.git` folder or `versions.json`.
+
 ### Updating the SDK
 
 Use `SlavRim.ModTool` to update both the SDK pin and the local tool manifest:
@@ -67,6 +73,12 @@ rim-mod-tool update --check
 
 Game assemblies are publicized by default with `Krafs.Publicizer`. Set
 `PublicizeGameAssemblies=false` to disable it.
+
+Release builds are deterministic: the same commit produces byte-identical assemblies
+and PDBs on any machine, regardless of where the mod or the NuGet cache is located.
+Release builds map source paths to `/_/`; debug builds keep real paths so debuggers
+find the sources. Set
+`DeterministicPaths=true` or `false` to override.
 
 See `ExampleMod/` for a complete standalone consumer repository that pins
 `SlavRim.ModSdk` and `SlavRim.ModTool` from NuGet.

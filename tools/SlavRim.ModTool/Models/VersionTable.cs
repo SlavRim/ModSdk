@@ -11,8 +11,16 @@ public sealed class VersionTable
 
     [JsonIgnore]
     public VersionDefinition Default =>
-        Versions.FirstOrDefault(v => v.Version == DefaultVersion)
+        Find(DefaultVersion)
         ?? throw new InvalidOperationException($"defaultVersion '{DefaultVersion}' is not in versions.json");
+
+    public VersionDefinition? Find(string version) =>
+        Versions.FirstOrDefault(v => string.Equals(v.Version, version, StringComparison.OrdinalIgnoreCase));
+
+    public VersionDefinition Get(string version) =>
+        Find(version)
+        ?? throw new InvalidOperationException(
+            $"Version {version} is not defined in versions.json. Defined: {string.Join(", ", Versions.Select(v => v.Version))}.");
 
     public void Validate()
     {
@@ -49,7 +57,7 @@ public sealed class VersionTable
             }
         }
 
-        if (!Versions.Any(v => v.Version == DefaultVersion))
+        if (Find(DefaultVersion) is null)
         {
             throw new InvalidOperationException($"defaultVersion '{DefaultVersion}' is not in versions.json");
         }
@@ -68,6 +76,10 @@ public sealed class VersionDefinition
 
     public static bool IsValidVersion(string version) =>
         System.Text.RegularExpressions.Regex.IsMatch(version, @"^\d+\.\d+$");
+
+    /// <summary>Parses a game version such as 1.7 for numeric comparison (so 1.10 sorts after 1.9).</summary>
+    public static System.Version Parse(string version) =>
+        System.Version.TryParse(version, out var parsed) ? parsed : new System.Version(0, 0);
 }
 
 public static class VersionTableStore

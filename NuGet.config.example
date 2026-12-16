@@ -2,13 +2,27 @@
 <configuration>
 
 	<!--
-		Copy this file to NuGet.config (git-ignored) to test ExampleMod against
-		locally packed SDK and tool packages. Pack both projects with
-		-o artifacts/local-packages. Without NuGet.config, ExampleMod restores
-		from nuget.org.
+		Copy this file to NuGet.config (git-ignored) to test ExampleMod against locally packed
+		SDK and tool packages. Pack both projects with -o artifacts/local-packages. Without
+		NuGet.config, ExampleMod restores from nuget.org.
+
+		The mapping makes SlavRim.* resolve only from the local feed, even when nuget.org has the
+		same version. NuGet still prefers its global packages folder, so also point NUGET_PACKAGES
+		at a separate folder (see "Local SDK development" in README.md).
 	-->
 	<packageSources>
+		<clear />
+		<add key="nuget.org" value="https://api.nuget.org/v3/index.json" protocolVersion="3" />
 		<add key="local-packages" value="artifacts/local-packages" />
 	</packageSources>
+
+	<packageSourceMapping>
+		<packageSource key="local-packages">
+			<package pattern="SlavRim.*" />
+		</packageSource>
+		<packageSource key="nuget.org">
+			<package pattern="*" />
+		</packageSource>
+	</packageSourceMapping>
 
 </configuration>
