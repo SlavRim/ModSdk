@@ -70,3 +70,7 @@ missing. It does not downgrade a pin that is already newer than the latest publi
 version.
 
 Use `update --check` in CI to fail when the pins are out of date.
+
+`update --package-version X.Y.Z` pins exactly that version of both packages without
+querying NuGet, even an unpublished one (to test against a local feed) or an older one.
+With `--check`, it fails unless both pins equal it.

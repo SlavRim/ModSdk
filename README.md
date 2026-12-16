@@ -316,21 +316,40 @@ dotnet pack tools/SlavRim.ModTool/SlavRim.ModTool.csproj -c Release -o artifacts
 `global.json`, `.config/dotnet-tools.json`, and solution; it does not import
 anything from this repository's source tree.
 
-Make changes in the ExampleMod repository, then update this repository's
-submodule pointer:
-
-```powershell
-git submodule update --remote ExampleMod
-git add ExampleMod .gitmodules
-git commit -m "Update ExampleMod submodule"
-```
-
 It pins the published packages:
 
-- `SlavRim.ModSdk` in `ExampleMod/global.json` and `ExampleMod/src/ExampleMod.csproj`
+- `SlavRim.ModSdk` in `ExampleMod/global.json`
 - `SlavRim.ModTool` in `ExampleMod/.config/dotnet-tools.json`
 
-Keep them in sync when upgrading.
+ExampleMod is kept consistent with the SDK in two directions:
+
+- **Before a release**, this repository's CI builds the ExampleMod commit the submodule
+  points at against the SDK and tool built from source, overriding the pins in the CI
+  workspace only (see [CI](#ci)). A change here that breaks the example, or changes the
+  files `sync` generates, fails CI.
+- **After a release**, the ModSdk release job notifies ExampleMod, whose `sdk-update`
+  workflow pins the new version, regenerates files, verifies, and opens an auto-merging
+  PR. Dependabot then moves this repository's submodule pointer to the merged commit.
+
+The pins never have to name an unpublished version, so a release never waits on ExampleMod.
+
+When an SDK change needs ExampleMod changes beyond the pins (a project change, a new
+feature to show, new generated output), make them in ExampleMod on a branch named
+`sdk/<version>`, e.g. `sdk/0.4.0`, and point the submodule at it:
+
+```powershell
+cd ExampleMod
+git checkout -b sdk/0.4.0
+# ...edit, run sync with the tool from source, commit, push...
+cd ..
+git add ExampleMod
+git commit -m "ExampleMod for 0.4.0"
+```
+
+ExampleMod's own CI fails on that branch until 0.4.0 is published (its pins still name the
+old version); that is expected. On release, `sdk-update` commits the pin bump onto
+`sdk/0.4.0` and proposes it, so the changes and the bump merge together. Merge it with a
+merge commit (the workflow does), so the commit the submodule pointed at stays on `main`.
 
 ### Local SDK development
 
@@ -412,7 +431,7 @@ with every command):
 
 ```text
 sync [--check]
-update [--check] [--no-restore] [--dotnet PATH]
+update [--check] [--no-restore] [--package-version VERSION] [--dotnet PATH]
 add-version --version 1.8 --ref-package 1.8.5033 [--target-framework TFM] [--executable FILE]
             [--managed-subdir PATH] [--local-refs-supported] [--experimental] [--make-default]
 setup [--force] [--game-dir PATH]...
@@ -445,10 +464,12 @@ commands, generated files, local paths, and version workflow.
 
 ## CI
 
-The root workflow checks out the `ExampleMod` submodule, builds and tests the SDK and
-tool, packs them, checks generated example files, builds the example across all supported game
-versions, verifies the packaged output, and assembles a universal `ExampleMod.zip`.
-CI builds the submodule revision pinned by this repository.
+The root workflow builds, tests, and packs the SDK and tool. Its ExampleMod compatibility job
+then checks out the submodule revision pinned by this repository, rewrites ExampleMod's pins
+to the packed version (`update --package-version`, workspace only), restores the packages
+from a local feed, checks generated files with `sync --check`, builds and verifies every
+supported game version, and assembles `ExampleMod.zip` as a build artifact. A release needs
+this job to pass, but not ExampleMod's committed pins to match.
 
 ## Release
 
@@ -463,13 +484,8 @@ The release workflow is tag-driven. Use a version like `X.Y.Z`:
 The SDK and tool share one version in `Version.props`. CI packs that version for
 builds that are not tags.
 
-Update the example pins, which the release workflow validates:
-
-- `ExampleMod/global.json` → `SlavRim.ModSdk`
-- `ExampleMod/.config/dotnet-tools.json` → `SlavRim.ModTool`
-
-`rim-mod-tool update` only sees versions already published to NuGet, so update
-these pins manually before the first publication of a new version.
+Do not touch ExampleMod's pins; they move after publication (see [ExampleMod](#examplemod)).
+If the release needs ExampleMod changes, have the submodule point at its `sdk/X.Y.Z` branch.
 
 ### 2. Verify before tagging
 
@@ -505,15 +521,18 @@ git push origin "vX.Y.Z"
 ```
 
 Pushing the tag runs the full build, packs `SlavRim.ModSdk` and `SlavRim.ModTool`
-using the tag version, publishes both to nuget.org with Trusted Publishing, and
-creates the GitHub release.
+using the tag version, publishes both to nuget.org with Trusted Publishing,
+creates the GitHub release, and notifies ExampleMod, whose `sdk-update` workflow opens
+the PR that moves it to the new version.
 
 ### Requirements
 
 - nuget.org Trusted Publishing policy for `SlavRim/ModSdk` and `build.yml`.
 - GitHub Actions secret `NUGET_USER` containing the nuget.org profile name.
-- The SDK/tool versions in `ExampleMod/global.json` and
-  `ExampleMod/.config/dotnet-tools.json` must match the tag version.
+- A GitHub App installed on `SlavRim/ModSdk` and `SlavRim/ExampleMod` with Contents and
+  Pull requests read/write; its id in the Actions variable `SDK_BOT_APP_ID` and its private
+  key in the secret `SDK_BOT_PRIVATE_KEY`, in both repositories.
+- "Allow auto-merge" enabled in ExampleMod, so its update PR merges once CI passes.
 
 NuGet versions are immutable. If a release is broken, publish a new version rather
 than trying to replace the existing one.

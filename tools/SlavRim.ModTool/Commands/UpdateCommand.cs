@@ -29,24 +29,48 @@ public static class UpdateCommand
         Description = "Do not run dotnet tool restore after updating the tool manifest.",
     };
 
+    private static readonly Option<string?> PackageVersion = new("--package-version")
+    {
+        Description = $"Pin exactly this version of both {SdkPackageId} and {ToolPackageId} instead of the latest on NuGet, " +
+                      "without querying NuGet. It may be unpublished (for a local feed) or older than the current pins. " +
+                      "With --check, fail unless both pins equal it.",
+        HelpName = "VERSION",
+    };
+
     public static Command Create() =>
         new Command("update", $"Pin the latest listed {SdkPackageId} in global.json and {ToolPackageId} in the local tool manifest, creating either file when missing.")
-            .With(Check, NoRestore, CommonOptions.Dotnet)
+            .With(Check, NoRestore, PackageVersion, CommonOptions.Dotnet)
             .WithAction(Run);
 
     private static int Run(ParseResult result)
     {
         var repo = CommonOptions.Repo(result);
         var check = result.GetValue(Check);
-        var searchService = GetSearchService();
-        var latestSdk = GetLatestVersion(searchService, SdkPackageId);
-        var latestTool = GetLatestVersion(searchService, ToolPackageId);
 
+        var exact = result.GetValue(PackageVersion)?.Trim();
+        string targetSdk, targetTool;
+        if (!string.IsNullOrEmpty(exact))
+        {
+            if (!IsValidVersion(exact))
+            {
+                throw new ToolException($"--package-version: '{exact}' is not a valid package version.");
+            }
+
+            targetSdk = targetTool = exact;
+        }
+        else
+        {
+            var searchService = GetSearchService();
+            targetSdk = GetLatestVersion(searchService, SdkPackageId);
+            targetTool = GetLatestVersion(searchService, ToolPackageId);
+        }
+
+        var isExact = !string.IsNullOrEmpty(exact);
         var changes = new List<string>();
         var outdated = new List<string>();
 
-        UpdateGlobalJson(repo, latestSdk, check, changes, outdated);
-        UpdateToolManifest(repo, latestTool, check, changes, outdated);
+        UpdateGlobalJson(repo, targetSdk, isExact, check, changes, outdated);
+        UpdateToolManifest(repo, targetTool, isExact, check, changes, outdated);
 
         if (check)
         {
@@ -62,7 +86,7 @@ public static class UpdateCommand
                 Console.WriteLine($"  {line}");
             }
 
-            Console.WriteLine("Run: rim-mod-tool update");
+            Console.WriteLine(isExact ? $"Run: rim-mod-tool update --package-version {exact}" : "Run: rim-mod-tool update");
             return 1;
         }
 
@@ -95,6 +119,7 @@ public static class UpdateCommand
     private static void UpdateGlobalJson(
         RepoLayout repo,
         string latest,
+        bool exact,
         bool check,
         List<string> changes,
         List<string> outdated)
@@ -137,7 +162,7 @@ public static class UpdateCommand
         }
 
         var current = ReadVersion(sdks, SdkPackageId);
-        if (current is not null && !IsNewer(latest, current))
+        if (current is not null && !NeedsChange(latest, current, exact))
         {
             return;
         }
@@ -156,6 +181,7 @@ public static class UpdateCommand
     private static void UpdateToolManifest(
         RepoLayout repo,
         string latest,
+        bool exact,
         bool check,
         List<string> changes,
         List<string> outdated)
@@ -209,7 +235,7 @@ public static class UpdateCommand
             .Value as JsonObject;
 
         var current = existing is null ? null : ReadVersion(existing, "version");
-        if (current is not null && !IsNewer(latest, current))
+        if (current is not null && !NeedsChange(latest, current, exact))
         {
             return;
         }
@@ -266,6 +292,19 @@ public static class UpdateCommand
             return null;
         }
     }
+
+    /// <summary>
+    /// An exact pin changes any different version (including a downgrade); the latest published
+    /// version only replaces an older pin.
+    /// </summary>
+    private static bool NeedsChange(string target, string current, bool exact) =>
+        exact ? !string.Equals(target, current, StringComparison.OrdinalIgnoreCase) : IsNewer(target, current);
+
+    /// <summary>A NuGet version: numeric 2–4 part core, optional -prerelease and +metadata labels.</summary>
+    private static bool IsValidVersion(string version) =>
+        System.Text.RegularExpressions.Regex.IsMatch(
+            version,
+            @"^\d+(\.\d+){1,3}(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$");
 
     private static bool IsNewer(string latest, string current)
     {

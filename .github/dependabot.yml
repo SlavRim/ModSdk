@@ -1,0 +1,10 @@
+version: 2
+updates:
+  # Moves the ExampleMod submodule to the tip of its tracked branch (.gitmodules), e.g. after
+  # ExampleMod's sdk-update PR for a new release merges.
+  - package-ecosystem: gitsubmodule
+    directory: /
+    schedule:
+      interval: daily
+    commit-message:
+      prefix: ExampleMod
