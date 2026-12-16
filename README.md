@@ -112,7 +112,10 @@ rim-mod-tool publish --dry-run
 
 Every command has `--help`, for example `rim-mod-tool publish --help`.
 
-The easiest starting point is to copy [`ExampleMod`](ExampleMod/) and rename it.
+The easiest starting point is to copy [`ExampleMod`](ExampleMod/) and rename it. Its
+`.github/workflows/sdk-update.yml` only maintains the example repository: `rim-mod-tool setup`
+deletes it in a copy (or delete it yourself; left in, it is skipped and does no harm). Run
+`rim-mod-tool update` to move to a new SDK version.
 
 ## Migrating an existing mod
 

@@ -21,7 +21,7 @@ public static class SetupCommand
     };
 
     public static Command Create() =>
-        new Command("setup", "Detect RimWorld installs and write LocalPaths.props and launch profiles (both git-ignored).")
+        new Command("setup", "Detect RimWorld installs and write LocalPaths.props and launch profiles (both git-ignored). In a mod copied from ExampleMod, also delete its sdk-update workflow.")
             .With(Force, GameDirs)
             .WithAction(Run);
 
@@ -30,6 +30,11 @@ public static class SetupCommand
         var repo = CommonOptions.Repo(result);
         var table = VersionTableStore.Load(repo.VersionsFile);
         table.Validate();
+
+        if (TemplateCleanup.RemoveExampleOnlyFiles(repo) is { } removed)
+        {
+            Console.WriteLine($"Removed {Path.GetRelativePath(repo.Root, removed)}: it only keeps {TemplateCleanup.ExampleRepository} on the latest SDK. Commit the deletion; run rim-mod-tool update to move to a new SDK.");
+        }
 
         var installs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (version, directory) in SteamLocator.FindRimWorldInstalls())
