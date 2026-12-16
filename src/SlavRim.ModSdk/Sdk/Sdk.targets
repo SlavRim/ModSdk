@@ -36,8 +36,8 @@
 		<Warning Condition="'$(UseLocalGameAssemblies)' == 'true' and '$(RimWorldLocalRefsSupported)' != 'true'"
 				 Text="Local game assemblies are not supported for game $(GameVersion); using NuGet reference assemblies instead." />
 
-		<Error Condition="'$(Deploy)' == 'true' and ('$(GameDir)' == '' or !Exists('$(GameDir)'))"
-			   Text="Deploy=true but GameDir is not set or does not exist. Configure GameDir in the matching LocalPaths.props When block, or run: rim-mod-tool setup." />
+		<Warning Condition="'$(Deploy)' == 'true' and ('$(GameDir)' == '' or !Exists('$(GameDir)'))"
+				 Text="Deploy=true but GameDir is not set or does not exist for game $(GameVersion); skipping deploy. Configure GameDir in the matching LocalPaths.props When block, or run: rim-mod-tool setup." />
 
 		<Error Condition="'$(Deploy)' == 'true' and '$(_GameVersionText)' != '' and !$([System.String]::Copy('$(_GameVersionText)').StartsWith('$(GameVersion)'))"
 			   Text="Refusing to deploy a $(GameVersion) build into '$(GameDir)' (installed version: $(_GameVersionText)). Point GameDir at the matching game install." />
@@ -132,7 +132,7 @@
 	<!-- Copy the packaged mod into the game Mods folder. Opt-in through -p:Deploy=true. -->
 	<Target Name="DeployMod"
 			AfterTargets="PackageMod"
-			Condition="'$(Deploy)' == 'true' and '$(GameModPath)' != '' and '$(DesignTimeBuild)' != 'true'">
+			Condition="'$(Deploy)' == 'true' and '$(GameModPath)' != '' and Exists('$(GameDir)') and '$(DesignTimeBuild)' != 'true'">
 
 		<ItemGroup>
 			<_DeployFile Include="$(ModOutputPath)**/*" />
