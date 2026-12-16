@@ -11,10 +11,10 @@ jobs:
   sdk:
     name: Build SDK
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.package.outputs.version }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -26,9 +26,6 @@ jobs:
 
       - name: Test tool
         run: dotnet test ModSDK.slnx -c Release --no-build
-
-      - name: Check generated example files
-        run: dotnet run -c Release --no-build --project tools/SlavRim.ModTool/SlavRim.ModTool.csproj -- sync --check --root ExampleMod
 
       - name: Resolve package version
         id: package
@@ -42,23 +39,6 @@ jobs:
           if (-not $version) { throw "Could not determine the package version." }
           "version=$version" >> $env:GITHUB_OUTPUT
 
-      - name: Validate ExampleMod package pins
-        if: startsWith(github.ref, 'refs/tags/')
-        shell: pwsh
-        run: |
-          $version = '${{ steps.package.outputs.version }}'
-          $global = Get-Content ExampleMod/global.json -Raw | ConvertFrom-Json
-          $sdkPin = $global.'msbuild-sdks'.'SlavRim.ModSdk'
-          if ($sdkPin -ne $version) {
-            throw "ExampleMod/global.json pins SlavRim.ModSdk $sdkPin, expected $version."
-          }
-
-          $manifest = Get-Content ExampleMod/.config/dotnet-tools.json -Raw | ConvertFrom-Json
-          $toolPin = $manifest.tools.'SlavRim.ModTool'.version
-          if ($toolPin -ne $version) {
-            throw "ExampleMod/.config/dotnet-tools.json pins SlavRim.ModTool $toolPin, expected $version."
-          }
-
       - name: Pack SDK and tool
         run: |
           dotnet pack src/SlavRim.ModSdk/SlavRim.ModSdk.csproj -c Release -p:Version=${{ steps.package.outputs.version }} -o artifacts/packages
@@ -71,8 +51,13 @@ jobs:
           path: artifacts/packages/*.nupkg
           if-no-files-found: error
 
+  # ExampleMod's content must work with the SDK and tool built here, but its pins may still
+  # name the previous release: they can only move once this version is on NuGet, which
+  # ExampleMod's sdk-update workflow does after the release job notifies it. So the pins are
+  # overridden in this workspace only, and the freshly packed packages are restored from a
+  # local feed.
   example:
-    name: Build and verify ExampleMod
+    name: ExampleMod compatibility
     needs: sdk
     runs-on: windows-latest
     env:
@@ -98,6 +83,12 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+
+      - name: Pin ExampleMod to the packed version (workspace only)
+        run: dotnet run --project tools/SlavRim.ModTool/SlavRim.ModTool.csproj -- update --root ExampleMod --package-version ${{ needs.sdk.outputs.version }} --no-restore
+
+      - name: Check generated example files
+        run: dotnet run --project tools/SlavRim.ModTool/SlavRim.ModTool.csproj -- sync --check --root ExampleMod
 
       - name: Build and verify all game versions
         run: dotnet run --project tools/SlavRim.ModTool/SlavRim.ModTool.csproj -- verify --root ExampleMod
@@ -169,6 +160,26 @@ jobs:
 
       - uses: softprops/action-gh-release@v2
         with:
-          files: |
-            artifacts/sdk-packages/*.nupkg
-            artifacts/ExampleMod/ExampleMod.zip
+          files: artifacts/sdk-packages/*.nupkg
+
+      # ExampleMod pins only published versions, so it moves to this one now: its sdk-update
+      # workflow waits for NuGet, re-pins, regenerates, verifies, and opens a PR.
+      # GITHUB_TOKEN cannot start workflows in another repository, hence the app token.
+      - name: Create ExampleMod token
+        id: example-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.SDK_BOT_APP_ID }}
+          private-key: ${{ secrets.SDK_BOT_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ExampleMod
+
+      - name: Notify ExampleMod
+        env:
+          GH_TOKEN: ${{ steps.example-token.outputs.token }}
+          VERSION: ${{ needs.sdk.outputs.version }}
+          OWNER: ${{ github.repository_owner }}
+        shell: pwsh
+        run: |
+          gh api "repos/$env:OWNER/ExampleMod/dispatches" -f event_type=sdk-released -f "client_payload[version]=$env:VERSION"
+          if ($LASTEXITCODE -ne 0) { throw "Could not notify ExampleMod (exit code $LASTEXITCODE)." }
