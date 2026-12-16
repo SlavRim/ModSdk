@@ -113,9 +113,9 @@ rim-mod-tool publish --dry-run
 Every command has `--help`, for example `rim-mod-tool publish --help`.
 
 The easiest starting point is to copy [`ExampleMod`](ExampleMod/) and rename it. Its
-`.github/workflows/sdk-update.yml` only maintains the example repository: `rim-mod-tool setup`
-deletes it in a copy (or delete it yourself; left in, it is skipped and does no harm). Run
-`rim-mod-tool update` to move to a new SDK version.
+`.github/workflows/sdk-update.yml` comes along: every week it checks NuGet and keeps an
+"SDK update available" issue open while your pins are behind. Run `rim-mod-tool update`
+(then `sync` and `verify`) to move to the new version; the issue closes on the next check.
 
 ## Migrating an existing mod
 
@@ -331,8 +331,11 @@ ExampleMod is kept consistent with the SDK in two directions:
   workspace only (see [CI](#ci)). A change here that breaks the example, or changes the
   files `sync` generates, fails CI.
 - **After a release**, the ModSdk release job notifies ExampleMod, whose `sdk-update`
-  workflow pins the new version, regenerates files, verifies, and opens an auto-merging
-  PR. Dependabot then moves this repository's submodule pointer to the merged commit.
+  workflow pins the new version, regenerates files, verifies, and opens a PR that it
+  merges once the PR's CI passes. Dependabot then moves this repository's submodule pointer to the merged commit.
+  In mods copied from ExampleMod, the same workflow only reports: it runs weekly and keeps
+  an "SDK update available" issue open while the pins are behind. The update job runs only
+  in `SlavRim/ExampleMod`, so copies need no app or secrets.
 
 The pins never have to name an unpublished version, so a release never waits on ExampleMod.
 
@@ -535,7 +538,9 @@ the PR that moves it to the new version.
 - A GitHub App installed on `SlavRim/ModSdk` and `SlavRim/ExampleMod` with Contents and
   Pull requests read/write; its id in the Actions variable `SDK_BOT_APP_ID` and its private
   key in the secret `SDK_BOT_PRIVATE_KEY`, in both repositories.
-- "Allow auto-merge" enabled in ExampleMod, so its update PR merges once CI passes.
+- The app as a bypass actor of ExampleMod's `main` ruleset (or of "Require a pull request" in
+  classic branch protection), so `sdk-update` can merge its own PR once CI passes without an
+  approval. Auto-merge is not used: it ignores bypasses and would wait for an approval.
 
 NuGet versions are immutable. If a release is broken, publish a new version rather
 than trying to replace the existing one.

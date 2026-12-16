@@ -50,10 +50,7 @@ publish         build, verify, and upload to the Steam Workshop
 from the mod root or any subdirectory.
 
 `setup` writes `src/Properties/launchSettings.json` with profiles that run `dev`
-for the installed game versions. The file is git-ignored local configuration. In a mod
-copied from ExampleMod (any repository whose git origin is not `SlavRim/ExampleMod`), it
-also deletes ExampleMod's `.github/workflows/sdk-update.yml`, which only maintains the
-example; commit that deletion.
+for the installed game versions. The file is git-ignored local configuration.
 
 `dev` builds the selected version's `_DEBUG` configuration by default (`-c Release`
 for the release one) and deploys it to the install it launches. It refuses to run while the game is
