@@ -162,24 +162,37 @@ jobs:
         with:
           files: artifacts/sdk-packages/*.nupkg
 
-      # ExampleMod pins only published versions, so it moves to this one now: its sdk-update
-      # workflow waits for NuGet, re-pins, regenerates, verifies, and opens a PR.
-      # GITHUB_TOKEN cannot start workflows in another repository, hence the app token.
-      - name: Create ExampleMod token
-        id: example-token
+      # Mods pin only published versions, so they move to this one now. Every repository the
+      # app is installed on gets an sdk-released event; one whose sdk-update workflow is in pr or
+      # merge mode (SDK_UPDATE_CHECK) waits for NuGet, re-pins, regenerates, verifies, and opens
+      # a PR. Repositories without that workflow or mode ignore the event.
+      # GITHUB_TOKEN cannot start workflows in other repositories, hence the app token.
+      - name: Create app token
+        id: app-token
         uses: actions/create-github-app-token@v2
         with:
           app-id: ${{ vars.SDK_BOT_APP_ID }}
           private-key: ${{ secrets.SDK_BOT_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
-          repositories: ExampleMod
 
-      - name: Notify ExampleMod
+      - name: Notify mods
         env:
-          GH_TOKEN: ${{ steps.example-token.outputs.token }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           VERSION: ${{ needs.sdk.outputs.version }}
-          OWNER: ${{ github.repository_owner }}
         shell: pwsh
         run: |
-          gh api "repos/$env:OWNER/ExampleMod/dispatches" -f event_type=sdk-released -f "client_payload[version]=$env:VERSION"
-          if ($LASTEXITCODE -ne 0) { throw "Could not notify ExampleMod (exit code $LASTEXITCODE)." }
+          $repos = gh api /installation/repositories --paginate `
+            --jq '.repositories[] | select((.archived | not) and (.disabled | not)) | .full_name'
+          if ($LASTEXITCODE -ne 0) { throw "Could not list the app's repositories (exit code $LASTEXITCODE)." }
+
+          $failed = @()
+          foreach ($repo in $repos | Where-Object { $_ -ne $env:GITHUB_REPOSITORY }) {
+            gh api "repos/$repo/dispatches" -f event_type=sdk-released -f "client_payload[version]=$env:VERSION" | Out-Null
+            if ($LASTEXITCODE -eq 0) {
+              Write-Host "Notified $repo"
+            } else {
+              Write-Host "::warning::Could not notify $repo (exit code $LASTEXITCODE)."
+              $failed += $repo
+            }
+          }
+          if ($failed.Count -gt 0) { throw "Could not notify: $($failed -join ', ')" }
