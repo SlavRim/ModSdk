@@ -12,14 +12,9 @@ public static class BuildCommand
 
     private static readonly Option<BuildConfiguration> Configuration = CommonOptions.Configuration(BuildConfiguration.Debug);
 
-    private static readonly Option<bool> NoDeploy = new("--no-deploy")
-    {
-        Description = "Do not copy the packaged mod into the game's Mods folder. Deploying is skipped anyway when no GameDir is configured.",
-    };
-
     public static Command Create() =>
         new Command("build", "Build game versions into build/<ModName>/ and deploy them to the game. Output of versions that are not built stays in place.")
-            .With(Versions, Configuration, NoDeploy, CommonOptions.Refs, CommonOptions.Dotnet)
+            .With(Versions, Configuration, CommonOptions.NoDeploy, CommonOptions.Refs, CommonOptions.Dotnet)
             .WithAction(Run);
 
     private static int Run(ParseResult result)
@@ -29,7 +24,7 @@ public static class BuildCommand
         table.Validate();
 
         var dotnet = CommonOptions.DotnetPath(result);
-        var settings = new BuildSettings(result.GetValue(Configuration), Deploy: !result.GetValue(NoDeploy), result.GetValue(CommonOptions.Refs));
+        var settings = new BuildSettings(result.GetValue(Configuration), Deploy: !result.GetValue(CommonOptions.NoDeploy), result.GetValue(CommonOptions.Refs));
         foreach (var version in CommonOptions.ResolveVersions(table, result.GetValue(Versions)))
         {
             BuildService.Build(repo, version, dotnet, settings);

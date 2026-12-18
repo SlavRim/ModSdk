@@ -21,6 +21,11 @@ public static class CommonOptions
         HelpName = "PATH",
     };
 
+    public static readonly Option<bool> NoDeploy = new("--no-deploy")
+    {
+        Description = "Do not copy the packaged mod into the game's Mods folder. Deploying is skipped anyway when no GameDir is configured.",
+    };
+
     /// <summary>Debug builds the 1.7_DEBUG configuration, Release builds 1.7. Each command picks its own default.</summary>
     public static Option<BuildConfiguration> Configuration(BuildConfiguration defaultValue) => new("--configuration", "-c")
     {

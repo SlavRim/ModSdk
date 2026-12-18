@@ -122,8 +122,10 @@ mod. Without it, run the workflow by hand to check, and `rim-mod-tool update` (t
 
 ## Migrating an existing mod
 
-`rim-mod-tool setup` does not migrate a mod. It assumes the SDK layout already
-exists and only writes local paths and launch settings.
+`rim-mod-tool setup` does not fully migrate a mod. It assumes the SDK layout already
+exists; besides writing local paths and launch settings, it only switches the project
+from `Sdk="Microsoft.NET.Sdk"` to `Sdk="SlavRim.ModSdk"` and pins its own version of the
+SDK and tool in `global.json` and `.config/dotnet-tools.json` where no pin exists yet.
 
 Do the migration on a branch:
 
@@ -142,7 +144,8 @@ Do the migration on a branch:
    Multiple projects under `src/` are not supported. Move helper projects out of
    `src/` or keep a separate solution for them.
 
-4. Change the project SDK and remove old build settings that conflict with the SDK:
+4. Change the project SDK (`rim-mod-tool setup` in step 8 does this for a
+   `Microsoft.NET.Sdk` project) and remove old build settings that conflict with the SDK:
    ```xml
    <Project Sdk="SlavRim.ModSdk">
        <PropertyGroup>
@@ -298,7 +301,8 @@ and description edited on Steam unless `--sync-metadata` is passed, and keeps th
 visibility unless `--visibility Public|FriendsOnly|Private|Unlisted` is passed.
 
 Use `--dry-run` to build, verify, and list exactly what would be uploaded without
-contacting Steam, and `--no-build` to upload the existing release build.
+contacting Steam, and `--no-build` to upload the existing release build. `--no-verify`
+skips the `verify` checks and only builds (unless `--no-build`) before publishing.
 
 The tool ships the Steamworks redistributable libraries (`steam_api64.dll`,
 `libsteam_api.so`, `libsteam_api.dylib`) from the
@@ -442,19 +446,21 @@ sync [--check]
 update [--check] [--no-restore] [--package-version VERSION] [--dotnet PATH]
 add-version --version 1.8 --ref-package 1.8.5033 [--target-framework TFM] [--executable FILE]
             [--managed-subdir PATH] [--local-refs-supported] [--experimental] [--make-default]
-setup [--force] [--game-dir PATH]...
+setup [--force] [--game-dir PATH]... [--no-restore] [--dotnet PATH]
 build [--version 1.6,1.7] [-c Debug|Release] [--no-deploy] [--refs Auto|Local|NuGet] [--dotnet PATH]
 dev [--version 1.7] [-c Debug|Release] [--no-deploy] [--no-launch] [--no-tail] [--refs Auto|Local|NuGet]
     [--no-quicktest] [--kill-running] [--dotnet PATH] [-- GAME_ARGUMENTS...]
-verify [--version 1.7] [-c Release|Debug] [--no-build] [--allow-experimental] [--refs Auto|Local|NuGet] [--dotnet PATH]
+verify [--version 1.7] [-c Release|Debug] [--no-build] [--no-deploy] [--allow-experimental] [--refs Auto|Local|NuGet] [--dotnet PATH]
 matrix [--github-output]
 package [--build] [--artifacts PATH] [--output FILE] [--allow-missing] [--allow-experimental] [--dotnet PATH]
 publish [--change-note TEXT | --change-note-file FILE] [--create] [--sync-metadata]
-        [--visibility Public|FriendsOnly|Private|Unlisted] [--no-build] [--dry-run]
+        [--visibility Public|FriendsOnly|Private|Unlisted] [--no-build] [--no-verify] [--dry-run]
         [--allow-experimental] [--dotnet PATH]
 ```
 
-Defaults: `build` and `dev` use Debug, `verify` uses Release. `--refs Auto` compiles
+Defaults: `build` and `dev` use Debug, `verify` uses Release. `verify` builds exactly
+like `build`, so it also deploys to the game when a `GameDir` is known; pass `--no-deploy`
+to skip that. `--refs Auto` compiles
 against the local game when its install is known, matches the version, and
 `versions.json` allows it; otherwise against NuGet reference assemblies. `publish` and
 `package --build` always build Release with NuGet references.

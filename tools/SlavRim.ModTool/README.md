@@ -37,19 +37,24 @@ command's options. Unknown options are errors.
 sync            regenerate files derived from versions.json and the project
 add-version     add a game version to versions.json
 update          pin the latest SlavRim.ModSdk and SlavRim.ModTool
-setup           detect RimWorld installs; write LocalPaths.props and launch profiles
+setup           switch the project to the mod SDK; pin missing SDK/tool versions; detect RimWorld installs; write LocalPaths.props and launch profiles
 build           build game versions into build/<ModName>/
 dev             build, deploy, start the game, and stream Player.log
-verify          build and check the packaged output
+verify          build (and deploy, like build) and check the packaged output
 matrix          print the versions as a GitHub Actions matrix
 package         zip every built version into build/<ModName>.zip
-publish         build, verify, and upload to the Steam Workshop
+publish         build, verify (unless --no-verify), and upload to the Steam Workshop
 ```
 
 `rim-mod-tool` looks for the mod root by walking up to `versions.json`, so it can be run
 from the mod root or any subdirectory.
 
-`setup` writes `src/Properties/launchSettings.json` with profiles that run `dev`
+`setup` switches the project to the mod SDK, replacing `Sdk="Microsoft.NET.Sdk"` with
+`Sdk="SlavRim.ModSdk"` in `src/<Project>.csproj` (other SDKs are left alone with a warning). Where `global.json` has no `SlavRim.ModSdk` pin
+or the local tool manifest has no `SlavRim.ModTool` pin, it adds one at the running tool's own
+version (creating the files if needed) and runs `dotnet tool restore` unless `--no-restore`
+is given. Existing pins are kept; use `update` to move them to the latest release.
+It also writes `src/Properties/launchSettings.json` with profiles that run `dev`
 for the installed game versions. The file is git-ignored local configuration.
 
 `dev` builds the selected version's `_DEBUG` configuration by default (`-c Release`
@@ -62,7 +67,8 @@ new `Player.log`.
 Workshop item through the Steamworks API. It needs the Steam client running and logged
 in to an account that owns RimWorld. The first run needs `--create`; it saves the new
 item's id to `Assets/About/PublishedFileId.txt`. Later runs update that item. Use
-`--dry-run` to see what would be uploaded.
+`--dry-run` to see what would be uploaded, and `--no-verify` to skip the `verify` checks
+and only build before publishing.
 
 `update` queries NuGet for the latest stable `SlavRim.ModSdk` and `SlavRim.ModTool`
 versions and updates `global.json` and the local tool manifest, creating them when

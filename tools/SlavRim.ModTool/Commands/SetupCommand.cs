@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.Reflection;
 using SlavRim.ModTool.Cli;
 using SlavRim.ModTool.Generation;
 using SlavRim.ModTool.Infrastructure;
@@ -20,9 +21,17 @@ public static class SetupCommand
         AllowMultipleArgumentsPerToken = true,
     };
 
+    private static readonly Option<bool> NoRestore = new("--no-restore")
+    {
+        Description = "Do not run dotnet tool restore after creating the tool pin.",
+    };
+
     public static Command Create() =>
-        new Command("setup", "Detect RimWorld installs and write LocalPaths.props and launch profiles (both git-ignored).")
-            .With(Force, GameDirs)
+        new Command(
+                "setup",
+                "Switch the project to the mod SDK, pin this tool's version of the SDK and tool where unpinned, " +
+                "and detect RimWorld installs to write LocalPaths.props and launch profiles (both git-ignored).")
+            .With(Force, GameDirs, NoRestore, CommonOptions.Dotnet)
             .WithAction(Run);
 
     private static int Run(ParseResult result)
@@ -30,6 +39,9 @@ public static class SetupCommand
         var repo = CommonOptions.Repo(result);
         var table = VersionTableStore.Load(repo.VersionsFile);
         table.Validate();
+
+        UseModSdk(repo);
+        PinVersions(repo, result);
 
         var installs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (version, directory) in SteamLocator.FindRimWorldInstalls())
@@ -96,6 +108,53 @@ public static class SetupCommand
             Console.WriteLine($"  {step[0].PadRight(width)}# {step[1]}");
         }
         return 0;
+    }
+
+    private static void UseModSdk(RepoLayout repo)
+    {
+        var project = Path.GetRelativePath(repo.Root, repo.ProjectFile);
+        switch (ProjectSdkUpdater.Update(repo.ProjectFile))
+        {
+            case ProjectSdkUpdater.Result.Updated:
+                Console.WriteLine($"Switched {project} to <Project Sdk=\"{ProjectSdkUpdater.ModSdk}\">.");
+                break;
+            case ProjectSdkUpdater.Result.Unsupported:
+                Console.Error.WriteLine(
+                    $"warning: {project} does not use Microsoft.NET.Sdk in <Project Sdk=\"...\">; " +
+                    $"change it to <Project Sdk=\"{ProjectSdkUpdater.ModSdk}\"> by hand.");
+                break;
+        }
+    }
+
+    private static void PinVersions(RepoLayout repo, ParseResult result)
+    {
+        var version = ToolVersion();
+        var changes = UpdateCommand.PinMissing(repo, version);
+        if (changes.Count == 0)
+        {
+            return;
+        }
+
+        Console.WriteLine("Pinned package versions:");
+        foreach (var line in changes)
+        {
+            Console.WriteLine($"  {line}");
+        }
+
+        if (!result.GetValue(NoRestore) && changes.Any(line => line.Contains(UpdateCommand.ToolPackageId, StringComparison.Ordinal)))
+        {
+            UpdateCommand.RestoreTools(repo, CommonOptions.DotnetPath(result));
+        }
+    }
+
+    /// <summary>The running tool's package version (without +build metadata); the SDK is released with the same version.</summary>
+    internal static string ToolVersion()
+    {
+        var assembly = typeof(SetupCommand).Assembly;
+        var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? assembly.GetName().Version?.ToString(3)
+            ?? throw new ToolException("Could not determine this tool's version.");
+        return version.Split('+', 2)[0];
     }
 
     private static void WriteLaunchSettings(RepoLayout repo, VersionTable table)

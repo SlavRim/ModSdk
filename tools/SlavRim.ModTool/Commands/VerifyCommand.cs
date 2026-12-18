@@ -20,8 +20,11 @@ public static class VerifyCommand
     };
 
     public static Command Create() =>
-        new Command("verify", "Build game versions and check the packaged output: About.xml, LoadFolders.xml, assemblies, build-info.json, and language XML.")
-            .With(Versions, Configuration, NoBuild, CommonOptions.AllowExperimental, CommonOptions.Refs, CommonOptions.Dotnet)
+        new Command(
+                "verify",
+                "Build game versions as build does (deploying them to the game unless --no-deploy is given) and check the packaged output: " +
+                "About.xml, LoadFolders.xml, assemblies, build-info.json, and language XML.")
+            .With(Versions, Configuration, NoBuild, CommonOptions.NoDeploy, CommonOptions.AllowExperimental, CommonOptions.Refs, CommonOptions.Dotnet)
             .WithAction(Run);
 
     private static int Run(ParseResult result)
@@ -31,7 +34,7 @@ public static class VerifyCommand
         table.Validate();
 
         var options = new ModVerifier.Options(
-            new BuildSettings(result.GetValue(Configuration), Deploy: false, result.GetValue(CommonOptions.Refs)),
+            new BuildSettings(result.GetValue(Configuration), Deploy: !result.GetValue(CommonOptions.NoDeploy), result.GetValue(CommonOptions.Refs)),
             Build: !result.GetValue(NoBuild),
             AllowExperimental: result.GetValue(CommonOptions.AllowExperimental));
 
@@ -42,7 +45,7 @@ public static class VerifyCommand
 
 public static class ModVerifier
 {
-    /// <param name="Settings">How to build; its configuration is also the one the output is checked against.</param>
+    /// <param name="Settings">How to build, as <c>build</c> would (including whether to deploy); its configuration is also the one the output is checked against.</param>
     public sealed record Options(BuildSettings Settings, bool Build, bool AllowExperimental);
 
     /// <summary>Optionally builds, then checks the packaged output. Returns false if a required check failed.</summary>
@@ -56,7 +59,7 @@ public static class ModVerifier
             {
                 try
                 {
-                    BuildService.Build(repo, version, dotnet, options.Settings with { Deploy = false });
+                    BuildService.Build(repo, version, dotnet, options.Settings);
                 }
                 catch (ToolException exception)
                 {

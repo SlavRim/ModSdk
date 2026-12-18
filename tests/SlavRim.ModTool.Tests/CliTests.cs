@@ -43,6 +43,26 @@ public class CliTests
     }
 
     [Fact]
+    public void Verify_DeploysLikeBuildUnlessToldNotTo()
+    {
+        Assert.False(Parse("verify").GetValue<bool>("--no-deploy"));
+
+        var result = Parse("verify --no-deploy");
+        Assert.Empty(result.Errors);
+        Assert.True(result.GetValue<bool>("--no-deploy"));
+    }
+
+    [Fact]
+    public void Publish_VerifiesUnlessToldNotTo()
+    {
+        Assert.False(Parse("publish").GetValue<bool>("--no-verify"));
+
+        var result = Parse("publish --no-verify --no-build --dry-run");
+        Assert.Empty(result.Errors);
+        Assert.True(result.GetValue<bool>("--no-verify"));
+    }
+
+    [Fact]
     public void UnknownOptions_AreErrors()
     {
         var result = Parse("build --relase");

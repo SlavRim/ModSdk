@@ -85,4 +85,43 @@ public class GenerationTests
     [InlineData("Author.My_Mod", false)]
     public void PackageId_FollowsRimWorldsFormat(string packageId, bool valid) =>
         Assert.Equal(valid, AboutUpdater.IsValidPackageId(packageId));
+
+    [Theory]
+    [InlineData("<Project Sdk=\"Microsoft.NET.Sdk\">\n</Project>", "<Project Sdk=\"SlavRim.ModSdk\">\n</Project>")]
+    [InlineData("<?xml version=\"1.0\"?>\n<Project ToolsVersion=\"15.0\" Sdk='Microsoft.NET.Sdk/9.0.100'>", "<?xml version=\"1.0\"?>\n<Project ToolsVersion=\"15.0\" Sdk='SlavRim.ModSdk'>")]
+    [InlineData("<Project Sdk=\"Microsoft.NET.Sdk; Other.Sdk\">", "<Project Sdk=\"SlavRim.ModSdk; Other.Sdk\">")]
+    public void ProjectSdk_ReplacesDotnetSdk(string before, string after)
+    {
+        var (result, content) = ProjectSdkUpdater.Rewrite(before);
+
+        Assert.Equal(ProjectSdkUpdater.Result.Updated, result);
+        Assert.Equal(after, content);
+    }
+
+    [Theory]
+    [InlineData("<Project Sdk=\"SlavRim.ModSdk\">", ProjectSdkUpdater.Result.AlreadyModSdk)]
+    [InlineData("<Project Sdk=\"SlavRim.ModSdk/0.3.2\">", ProjectSdkUpdater.Result.AlreadyModSdk)]
+    [InlineData("<Project Sdk=\"Microsoft.NET.Sdk.WindowsDesktop\">", ProjectSdkUpdater.Result.Unsupported)]
+    [InlineData("<Project>\n  <Import Project=\"Sdk.props\" Sdk=\"Microsoft.NET.Sdk\" />", ProjectSdkUpdater.Result.Unsupported)]
+    public void ProjectSdk_LeavesOtherProjectsAlone(string before, ProjectSdkUpdater.Result expected)
+    {
+        var (result, content) = ProjectSdkUpdater.Rewrite(before);
+
+        Assert.Equal(expected, result);
+        Assert.Equal(before, content);
+    }
+
+    [Fact]
+    public void ProjectSdk_KeepsByteOrderMarkAndFormatting()
+    {
+        using var mod = new TestMod("1.6");
+        var original = "<Project Sdk=\"Microsoft.NET.Sdk\">\r\n\t<PropertyGroup />\r\n</Project>\r\n";
+        File.WriteAllText(mod.PathOf("src", "TestMod.csproj"), original, new System.Text.UTF8Encoding(true));
+
+        Assert.Equal(ProjectSdkUpdater.Result.Updated, ProjectSdkUpdater.Update(mod.PathOf("src", "TestMod.csproj")));
+
+        var bytes = File.ReadAllBytes(mod.PathOf("src", "TestMod.csproj"));
+        Assert.Equal([0xEF, 0xBB, 0xBF], bytes[..3]);
+        Assert.Equal(original.Replace("Microsoft.NET.Sdk", "SlavRim.ModSdk"), System.Text.Encoding.UTF8.GetString(bytes[3..]));
+    }
 }

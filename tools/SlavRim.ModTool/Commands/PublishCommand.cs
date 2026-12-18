@@ -41,14 +41,19 @@ public static class PublishCommand
         Description = "Publish the existing release build in build/<ModName>/ instead of rebuilding every version.",
     };
 
+    private static readonly Option<bool> NoVerify = new("--no-verify")
+    {
+        Description = "Skip the verify checks: only build every version in release (unless --no-build) and publish the result.",
+    };
+
     private static readonly Option<bool> DryRun = new("--dry-run")
     {
-        Description = "Build, verify, and stage the upload, then print what would be sent instead of contacting Steam.",
+        Description = "Build, verify (unless --no-verify), and stage the upload, then print what would be sent instead of contacting Steam.",
     };
 
     public static Command Create() =>
-        new Command("publish", "Build every game version in release, verify the result, and upload it to the mod's Steam Workshop item. Needs the Steam client running and logged in to an account that owns RimWorld.")
-            .With(ChangeNote, ChangeNoteFile, CreateItem, SyncMetadata, Visibility, NoBuild, DryRun, CommonOptions.AllowExperimental, CommonOptions.Dotnet)
+        new Command("publish", "Build every game version in release, verify the result (unless --no-verify), and upload it to the mod's Steam Workshop item. Needs the Steam client running and logged in to an account that owns RimWorld.")
+            .With(ChangeNote, ChangeNoteFile, CreateItem, SyncMetadata, Visibility, NoBuild, NoVerify, DryRun, CommonOptions.AllowExperimental, CommonOptions.Dotnet)
             .WithAction(Run);
 
     private static int Run(ParseResult result)
@@ -87,10 +92,23 @@ public static class PublishCommand
             throw new ToolException($"The mod is already published as Workshop item {publishedFileId}; drop --create to update it.");
         }
 
-        var verifyOptions = new ModVerifier.Options(BuildService.Distribution, Build: !result.GetValue(NoBuild), AllowExperimental: allowExperimental);
-        if (!ModVerifier.Verify(repo, dotnet, table.Versions, verifyOptions))
+        var build = !result.GetValue(NoBuild);
+        if (result.GetValue(NoVerify))
         {
-            throw new ToolException("Verification failed; nothing was published.");
+            if (build)
+            {
+                BuildForPublish(repo, dotnet, table, allowExperimental);
+            }
+
+            Console.WriteLine("Skipping verification (--no-verify).");
+        }
+        else
+        {
+            var verifyOptions = new ModVerifier.Options(BuildService.Distribution, Build: build, AllowExperimental: allowExperimental);
+            if (!ModVerifier.Verify(repo, dotnet, table.Versions, verifyOptions))
+            {
+                throw new ToolException("Verification failed; nothing was published.");
+            }
         }
 
         var stageRoot = Path.Combine(Path.GetTempPath(), "slavrim-mod-publish-" + Guid.NewGuid().ToString("N"));
@@ -159,6 +177,25 @@ public static class PublishCommand
             if (Directory.Exists(stageRoot))
             {
                 Directory.Delete(stageRoot, recursive: true);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Builds every version with the distribution settings, as verify would, without checking the output.
+    /// With --allow-experimental, a failed experimental version is left out of the upload instead of stopping it.
+    /// </summary>
+    private static void BuildForPublish(RepoLayout repo, string dotnet, VersionTable table, bool allowExperimental)
+    {
+        foreach (var version in table.Versions)
+        {
+            try
+            {
+                BuildService.Build(repo, version, dotnet, BuildService.Distribution);
+            }
+            catch (ToolException exception) when (allowExperimental && version.Experimental)
+            {
+                Console.Error.WriteLine($"warning: {exception.Message} Ignored because {version.Version} is experimental.");
             }
         }
     }

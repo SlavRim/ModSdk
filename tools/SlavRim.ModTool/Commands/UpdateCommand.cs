@@ -10,7 +10,7 @@ namespace SlavRim.ModTool.Commands;
 public static class UpdateCommand
 {
     private const string SdkPackageId = "SlavRim.ModSdk";
-    private const string ToolPackageId = "SlavRim.ModTool";
+    internal const string ToolPackageId = "SlavRim.ModTool";
     private const string ToolCommandName = "rim-mod-tool";
     private const string NuGetServiceIndex = "https://api.nuget.org/v3/index.json";
 
@@ -69,8 +69,8 @@ public static class UpdateCommand
         var changes = new List<string>();
         var outdated = new List<string>();
 
-        UpdateGlobalJson(repo, targetSdk, isExact, check, changes, outdated);
-        UpdateToolManifest(repo, targetTool, isExact, check, changes, outdated);
+        UpdateGlobalJson(repo, targetSdk, isExact, check, missingOnly: false, changes, outdated);
+        UpdateToolManifest(repo, targetTool, isExact, check, missingOnly: false, changes, outdated);
 
         if (check)
         {
@@ -104,16 +104,35 @@ public static class UpdateCommand
 
         if (!result.GetValue(NoRestore))
         {
-            var exitCode = ProcessRunner.Run(CommonOptions.DotnetPath(result), ["tool", "restore"], repo.Root);
-            if (exitCode != 0)
-            {
-                throw new ToolException($"dotnet tool restore failed (exit code {exitCode}).");
-            }
-
-            Console.WriteLine("Restored local tools.");
+            RestoreTools(repo, CommonOptions.DotnetPath(result));
         }
 
         return 0;
+    }
+
+    /// <summary>
+    /// Pins <paramref name="version"/> of the SDK in global.json and of the tool in the local tool manifest where
+    /// either pin is missing, creating the files as needed. Existing pins are kept; <c>update</c> changes them.
+    /// </summary>
+    /// <returns>The changes made, one line each.</returns>
+    internal static List<string> PinMissing(RepoLayout repo, string version)
+    {
+        var changes = new List<string>();
+        var outdated = new List<string>();
+        UpdateGlobalJson(repo, version, exact: true, check: false, missingOnly: true, changes, outdated);
+        UpdateToolManifest(repo, version, exact: true, check: false, missingOnly: true, changes, outdated);
+        return changes;
+    }
+
+    internal static void RestoreTools(RepoLayout repo, string dotnet)
+    {
+        var exitCode = ProcessRunner.Run(dotnet, ["tool", "restore"], repo.Root);
+        if (exitCode != 0)
+        {
+            throw new ToolException($"dotnet tool restore failed (exit code {exitCode}).");
+        }
+
+        Console.WriteLine("Restored local tools.");
     }
 
     private static void UpdateGlobalJson(
@@ -121,6 +140,7 @@ public static class UpdateCommand
         string latest,
         bool exact,
         bool check,
+        bool missingOnly,
         List<string> changes,
         List<string> outdated)
     {
@@ -162,7 +182,7 @@ public static class UpdateCommand
         }
 
         var current = ReadVersion(sdks, SdkPackageId);
-        if (current is not null && !NeedsChange(latest, current, exact))
+        if (current is not null && (missingOnly || !NeedsChange(latest, current, exact)))
         {
             return;
         }
@@ -183,6 +203,7 @@ public static class UpdateCommand
         string latest,
         bool exact,
         bool check,
+        bool missingOnly,
         List<string> changes,
         List<string> outdated)
     {
@@ -235,7 +256,7 @@ public static class UpdateCommand
             .Value as JsonObject;
 
         var current = existing is null ? null : ReadVersion(existing, "version");
-        if (current is not null && !NeedsChange(latest, current, exact))
+        if (current is not null && (missingOnly || !NeedsChange(latest, current, exact)))
         {
             return;
         }
