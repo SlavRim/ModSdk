@@ -62,6 +62,7 @@ rim-mod-tool update
 - updates `.config/dotnet-tools.json`
 - creates either file when missing
 - runs `dotnet tool restore`
+- with `-g`/`--global`, also updates the globally installed `SlavRim.ModTool` to the same version
 
 It does not downgrade a pin that is newer than the latest published version.
 

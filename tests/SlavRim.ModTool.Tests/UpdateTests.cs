@@ -67,4 +67,18 @@ public class UpdateTests
         Assert.Equal(1, Run($"update --package-version \"{version}\" --no-restore --root \"{mod.Root}\""));
         Assert.False(File.Exists(mod.PathOf("global.json")));
     }
+
+    [Fact]
+    public void ParseToolListVersion_FindsThePackage()
+    {
+        const string output = """
+            Package Id           Version      Commands
+            ------------------------------------------------
+            dotnet-ef            9.0.0        dotnet-ef
+            slavrim.modtool      0.3.3        rim-mod-tool
+            """;
+
+        Assert.Equal("0.3.3", Commands.UpdateCommand.ParseToolListVersion(output, "SlavRim.ModTool"));
+        Assert.Null(Commands.UpdateCommand.ParseToolListVersion(output, "Other.Tool"));
+    }
 }

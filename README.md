@@ -81,10 +81,10 @@ dotnet build src/MyMod.csproj -p:PublicizeGameAssemblies=false
 dotnet tool install -g SlavRim.ModTool
 ```
 
-To update the pinned SDK and tool versions later:
+To update the pinned SDK and tool versions later (`-g` also updates the global tool):
 
 ```powershell
-rim-mod-tool update
+rim-mod-tool update -g
 ```
 
 ### 4. Generate files and build

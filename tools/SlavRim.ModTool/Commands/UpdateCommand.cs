@@ -37,9 +37,15 @@ public static class UpdateCommand
         HelpName = "VERSION",
     };
 
+    private static readonly Option<bool> Global = new("--global", "-g")
+    {
+        Description = $"Also update the globally installed {ToolPackageId} (dotnet tool update -g) to the same version, " +
+                      "installing it when missing. With --check, also fail when the global tool is out of date.",
+    };
+
     public static Command Create() =>
         new Command("update", $"Pin the latest listed {SdkPackageId} in global.json and {ToolPackageId} in the local tool manifest, creating either file when missing.")
-            .With(Check, NoRestore, PackageVersion, CommonOptions.Dotnet)
+            .With(Check, NoRestore, PackageVersion, Global, CommonOptions.Dotnet)
             .WithAction(Run);
 
     private static int Run(ParseResult result)
@@ -72,6 +78,12 @@ public static class UpdateCommand
         UpdateGlobalJson(repo, targetSdk, isExact, check, missingOnly: false, changes, outdated);
         UpdateToolManifest(repo, targetTool, isExact, check, missingOnly: false, changes, outdated);
 
+        var global = result.GetValue(Global);
+        if (global && check)
+        {
+            CheckGlobalTool(repo, CommonOptions.DotnetPath(result), targetTool, isExact, outdated);
+        }
+
         if (check)
         {
             if (outdated.Count == 0)
@@ -86,28 +98,96 @@ public static class UpdateCommand
                 Console.WriteLine($"  {line}");
             }
 
-            Console.WriteLine(isExact ? $"Run: rim-mod-tool update --package-version {exact}" : "Run: rim-mod-tool update");
+            var command = isExact ? $"rim-mod-tool update --package-version {exact}" : "rim-mod-tool update";
+            Console.WriteLine(global ? $"Run: {command} -g" : $"Run: {command}");
             return 1;
         }
 
         if (changes.Count == 0)
         {
             Console.WriteLine("Package pins are already up to date.");
-            return 0;
+        }
+        else
+        {
+            Console.WriteLine("Updated package pins:");
+            foreach (var line in changes)
+            {
+                Console.WriteLine($"  {line}");
+            }
+
+            if (!result.GetValue(NoRestore))
+            {
+                RestoreTools(repo, CommonOptions.DotnetPath(result));
+            }
         }
 
-        Console.WriteLine("Updated package pins:");
-        foreach (var line in changes)
+        if (global)
         {
-            Console.WriteLine($"  {line}");
-        }
-
-        if (!result.GetValue(NoRestore))
-        {
-            RestoreTools(repo, CommonOptions.DotnetPath(result));
+            UpdateGlobalTool(repo, CommonOptions.DotnetPath(result), targetTool, isExact);
         }
 
         return 0;
+    }
+
+    /// <summary>
+    /// Runs <c>dotnet tool update -g</c>, which also installs the tool when it is missing.
+    /// An exact version may be older than the installed one, so it allows a downgrade.
+    /// </summary>
+    private static void UpdateGlobalTool(RepoLayout repo, string dotnet, string version, bool exact)
+    {
+        List<string> arguments = ["tool", "update", "--global", ToolPackageId, "--version", version];
+        if (exact)
+        {
+            arguments.Add("--allow-downgrade");
+        }
+
+        var exitCode = ProcessRunner.Run(dotnet, arguments, repo.Root);
+        if (exitCode != 0)
+        {
+            throw new ToolException(
+                $"dotnet tool update --global failed (exit code {exitCode}). " +
+                $"Run it yourself: dotnet {string.Join(' ', arguments)}");
+        }
+    }
+
+    private static void CheckGlobalTool(RepoLayout repo, string dotnet, string target, bool exact, List<string> outdated)
+    {
+        var current = GetGlobalToolVersion(repo, dotnet);
+        if (current is null)
+        {
+            outdated.Add($"global tool: {ToolPackageId} is not installed -> {target}");
+        }
+        else if (NeedsChange(target, current, exact))
+        {
+            outdated.Add($"global tool: {ToolPackageId} {current} -> {target}");
+        }
+    }
+
+    /// <summary>The version of the globally installed tool from <c>dotnet tool list -g</c>, or null when it is not installed.</summary>
+    private static string? GetGlobalToolVersion(RepoLayout repo, string dotnet)
+    {
+        var (exitCode, output, error) = ProcessRunner.Capture(dotnet, ["tool", "list", "--global"], repo.Root);
+        if (exitCode != 0)
+        {
+            throw new ToolException($"dotnet tool list --global failed (exit code {exitCode}): {error.Trim()}");
+        }
+
+        return ParseToolListVersion(output, ToolPackageId);
+    }
+
+    /// <summary>Finds a package's version in <c>dotnet tool list</c> output: a table of package id, version and commands.</summary>
+    internal static string? ParseToolListVersion(string output, string packageId)
+    {
+        foreach (var line in output.Split('\n'))
+        {
+            var columns = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (columns.Length >= 2 && string.Equals(columns[0], packageId, StringComparison.OrdinalIgnoreCase))
+            {
+                return columns[1];
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
