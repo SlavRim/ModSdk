@@ -23,7 +23,7 @@ matrix [--github-output]
 package [--build] [--artifacts PATH] [--output FILE] [--allow-missing] [--allow-experimental] [--dotnet PATH]
 publish [--change-note TEXT | --change-note-file FILE] [--create] [--sync-metadata]
         [--sync-preview] [--visibility Public|FriendsOnly|Private|Unlisted] [--no-build] [--no-verify] [--dry-run]
-        [--allow-experimental] [--dotnet PATH]
+        [--force] [--allow-experimental] [--dotnet PATH]
 ```
 
 Defaults: `build` and `dev` use Debug, `verify` uses Release. `verify` builds exactly

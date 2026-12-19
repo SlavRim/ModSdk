@@ -68,7 +68,8 @@ Workshop item through the Steamworks API. It needs the Steam client running and 
 in to an account that owns RimWorld. The first run needs `--create`; it saves the new
 item's id to `Assets/About/PublishedFileId.txt`. Later runs update that item. Use
 `--dry-run` to see what would be uploaded, and `--no-verify` to skip the `verify` checks
-and only build before publishing.
+and only build before publishing. It refuses a build that is not a release version (the
+built commit has no `vX.Y.Z` tag) unless `--force` is passed.
 
 When `README.md` wraps part of itself in `<!-- DESCRIPTION:START -->` and
 `<!-- DESCRIPTION:END -->`, that Markdown becomes the mod description: `sync` writes it to

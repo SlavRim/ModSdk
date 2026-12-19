@@ -236,6 +236,7 @@ public static class ModVerifier
             var targetFramework = root.GetProperty("targetFramework").GetString();
             var configuration = root.GetProperty("configuration").GetString() ?? string.Empty;
             var commit = root.TryGetProperty("commit", out var commitElement) ? commitElement.GetString() : null;
+            var modVersion = root.TryGetProperty("version", out var versionElement) ? versionElement.GetString() : null;
             var expectedConfiguration = BuildService.Configuration(version, configurationKind);
             var before = failures.Count;
 
@@ -257,7 +258,7 @@ public static class ModVerifier
 
             if (failures.Count == before)
             {
-                Report(true, $"{version.Version}: build-info.json ({configuration}, {targetFramework}, {commit})");
+                Report(true, $"{version.Version}: build-info.json ({modVersion ?? "no version"}, {configuration}, {targetFramework}, {commit})");
             }
         }
         catch (Exception exception) when (exception is JsonException or KeyNotFoundException or InvalidOperationException)

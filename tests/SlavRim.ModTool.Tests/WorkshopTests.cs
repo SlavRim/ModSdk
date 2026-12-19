@@ -62,4 +62,36 @@ public class WorkshopTests
     {
         Assert.True(File.Exists(SteamNative.LibraryPath), $"Missing {SteamNative.LibraryPath}");
     }
+
+    [Fact]
+    public void ReleaseVersion_AcceptsOneTaggedVersion()
+    {
+        var versions = new Dictionary<string, string?> { ["1.6"] = "1.2.0", ["1.7"] = "1.2.0" };
+
+        Assert.Null(PublishCommand.UnversionedReason(versions));
+        Assert.Equal("1.2.0", PublishCommand.CheckReleaseVersion(versions, force: false));
+    }
+
+    [Theory]
+    [InlineData("1.2.1-dev.3", "not a release")]
+    [InlineData("0.0.0-dev", "not a release")]
+    [InlineData(null, "no mod version")]
+    public void ReleaseVersion_RefusesUnversionedBuildsUnlessForced(string? version, string reason)
+    {
+        var versions = new Dictionary<string, string?> { ["1.7"] = version };
+
+        Assert.Contains(reason, PublishCommand.UnversionedReason(versions));
+        var exception = Assert.Throws<ToolException>(() => PublishCommand.CheckReleaseVersion(versions, force: false));
+        Assert.Contains("--force", exception.Message);
+        Assert.NotNull(PublishCommand.CheckReleaseVersion(versions, force: true));
+    }
+
+    [Fact]
+    public void ReleaseVersion_RefusesMixedVersions()
+    {
+        var versions = new Dictionary<string, string?> { ["1.6"] = "1.1.0", ["1.7"] = "1.2.0" };
+
+        Assert.Contains("different mod versions", PublishCommand.UnversionedReason(versions));
+        Assert.Equal("(unversioned)", PublishCommand.CheckReleaseVersion(versions, force: true));
+    }
 }

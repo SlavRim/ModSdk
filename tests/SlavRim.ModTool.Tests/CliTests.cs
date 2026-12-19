@@ -90,6 +90,16 @@ public class CliTests
     }
 
     [Fact]
+    public void Publish_RequiresAReleaseVersionUnlessForced()
+    {
+        Assert.False(Parse("publish").GetValue<bool>("--force"));
+
+        var result = Parse("publish --force");
+        Assert.Empty(result.Errors);
+        Assert.True(result.GetValue<bool>("--force"));
+    }
+
+    [Fact]
     public void Publish_SyncsPreviewOnlyWhenAsked()
     {
         Assert.False(Parse("publish").GetValue<bool>("--sync-preview"));

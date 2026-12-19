@@ -143,10 +143,63 @@
 		</PropertyGroup>
 	</Target>
 
+	<!--
+		The mod version comes from git tags, never from the project: the nearest vX.Y.Z tag in
+		the history of HEAD.
+		  - HEAD is the tagged commit:       1.2.0
+		  - N commits after it:              1.2.1-dev.N (after 1.2.0 in SemVer order)
+		  - no such tag, or no git checkout: 0.0.0-dev
+		Pass -p:ModVersion=1.2.3 to set it explicitly. Uncommitted changes are not considered.
+		Only a version without a pre-release suffix is a release; rim-mod-tool publish refuses
+		anything else unless forced. The value becomes $(Version), so the .NET SDK derives
+		AssemblyVersion, FileVersion (1.2.1.0) and InformationalVersion from it.
+	-->
+	<Target Name="GetModVersion" Condition="'$(ModVersion)' == ''">
+		<Exec Command="git describe --tags --long --match &quot;v[0-9]*&quot; --abbrev=12"
+			  WorkingDirectory="$(ModRoot)"
+			  ConsoleToMSBuild="true"
+			  IgnoreExitCode="true"
+			  EchoOff="true"
+			  StandardOutputImportance="low"
+			  StandardErrorImportance="low">
+			<Output TaskParameter="ConsoleOutput" ItemName="_GitDescribeOutput" />
+			<Output TaskParameter="ExitCode" PropertyName="_GitDescribeExitCode" />
+		</Exec>
+
+		<PropertyGroup>
+			<!-- ConsoleOutput includes stderr: use it only when git succeeded. -->
+			<_GitDescribe Condition="'$(_GitDescribeExitCode)' == '0'">@(_GitDescribeOutput)</_GitDescribe>
+			<_GitDescribe>$([System.String]::Copy('$(_GitDescribe)').Trim())</_GitDescribe>
+			<_GitDescribePattern>^v(\d+)\.(\d+)\.(\d+)-(\d+)-g[0-9a-f]+$</_GitDescribePattern>
+			<_GitDescribeValid>$([System.Text.RegularExpressions.Regex]::IsMatch('$(_GitDescribe)', '$(_GitDescribePattern)'))</_GitDescribeValid>
+		</PropertyGroup>
+
+		<PropertyGroup Condition="'$(_GitDescribeValid)' == 'true'">
+			<_ModVersionMajor>$([System.Text.RegularExpressions.Regex]::Replace('$(_GitDescribe)', '$(_GitDescribePattern)', '$1'))</_ModVersionMajor>
+			<_ModVersionMinor>$([System.Text.RegularExpressions.Regex]::Replace('$(_GitDescribe)', '$(_GitDescribePattern)', '$2'))</_ModVersionMinor>
+			<_ModVersionPatch>$([System.Text.RegularExpressions.Regex]::Replace('$(_GitDescribe)', '$(_GitDescribePattern)', '$3'))</_ModVersionPatch>
+			<_ModVersionHeight>$([System.Text.RegularExpressions.Regex]::Replace('$(_GitDescribe)', '$(_GitDescribePattern)', '$4'))</_ModVersionHeight>
+
+			<ModVersion Condition="'$(_ModVersionHeight)' == '0'">$(_ModVersionMajor).$(_ModVersionMinor).$(_ModVersionPatch)</ModVersion>
+			<ModVersion Condition="'$(_ModVersionHeight)' != '0'">$(_ModVersionMajor).$(_ModVersionMinor).$([MSBuild]::Add($(_ModVersionPatch), 1))-dev.$(_ModVersionHeight)</ModVersion>
+		</PropertyGroup>
+
+		<PropertyGroup>
+			<ModVersion Condition="'$(ModVersion)' == ''">0.0.0-dev</ModVersion>
+		</PropertyGroup>
+	</Target>
+
+	<!-- Hand the mod version to the .NET SDK's assembly versioning. -->
+	<Target Name="ApplyModVersion" BeforeTargets="GetAssemblyVersion" DependsOnTargets="GetModVersion">
+		<PropertyGroup>
+			<Version>$(ModVersion)</Version>
+		</PropertyGroup>
+	</Target>
+
 	<!-- Assembly metadata, readable at runtime through AssemblyMetadataAttribute. -->
 	<Target Name="GenerateBuildMetadata"
 			BeforeTargets="CoreCompile"
-			DependsOnTargets="GetGitCommit"
+			DependsOnTargets="GetGitCommit;GetModVersion"
 			Condition="'$(DesignTimeBuild)' != 'true'">
 
 		<PropertyGroup>
@@ -156,6 +209,7 @@
 		<ItemGroup>
 			<_BuildMetadataLine Include="// &lt;auto-generated/&gt;" />
 			<_BuildMetadataLine Include="[assembly: System.Reflection.AssemblyMetadata(&quot;$(AssemblyName).ModName&quot;, &quot;$(ModName)&quot;)]" />
+			<_BuildMetadataLine Include="[assembly: System.Reflection.AssemblyMetadata(&quot;$(AssemblyName).Version&quot;, &quot;$(ModVersion)&quot;)]" />
 			<_BuildMetadataLine Include="[assembly: System.Reflection.AssemblyMetadata(&quot;$(AssemblyName).GameVersion&quot;, &quot;$(GameVersion)&quot;)]" />
 			<_BuildMetadataLine Include="[assembly: System.Reflection.AssemblyMetadata(&quot;$(AssemblyName).TargetFramework&quot;, &quot;$(RimWorldTargetFramework)&quot;)]" />
 			<_BuildMetadataLine Include="[assembly: System.Reflection.AssemblyMetadata(&quot;$(AssemblyName).Configuration&quot;, &quot;$(Configuration)&quot;)]" />
@@ -184,7 +238,7 @@
 	-->
 	<Target Name="PackageMod"
 			AfterTargets="Build"
-			DependsOnTargets="GetGitCommit"
+			DependsOnTargets="GetGitCommit;GetModVersion"
 			Condition="'$(DesignTimeBuild)' != 'true' and '$(NoPackageMod)' != 'true'">
 
 		<ItemGroup>
@@ -222,7 +276,7 @@
 		<PropertyGroup>
 			<!-- The compile time of the assembly, so a no-op build leaves build-info.json untouched. -->
 			<_BuiltAtUtc Condition="Exists('$(TargetPath)')">$([System.IO.File]::GetLastWriteTime('$(TargetPath)').ToUniversalTime().ToString('o'))</_BuiltAtUtc>
-			<_BuildInfoJson>{"mod":"$(ModName)","gameVersion":"$(GameVersion)","targetFramework":"$(RimWorldTargetFramework)","configuration":"$(Configuration)","commit":"$(GitCommit)","builtAtUtc":"$(_BuiltAtUtc)"}</_BuildInfoJson>
+			<_BuildInfoJson>{"mod":"$(ModName)","version":"$(ModVersion)","gameVersion":"$(GameVersion)","targetFramework":"$(RimWorldTargetFramework)","configuration":"$(Configuration)","commit":"$(GitCommit)","builtAtUtc":"$(_BuiltAtUtc)"}</_BuildInfoJson>
 		</PropertyGroup>
 
 		<WriteLinesToFile File="$(ModOutputVersionPath)build-info.json" Lines="$(_BuildInfoJson)" Overwrite="true" WriteOnlyWhenDifferent="true" />

@@ -9,7 +9,40 @@ A build packages the mod into `build/<ModName>/`, the folder RimWorld loads:
   the last 1.6 build in place. `build/<ModName>/` always holds every version built so far.
 
 Only changed files are copied, so a build with no changes leaves the folder untouched.
-`build-info.json` records the compile time of the assembly, not the time of the build.
+`build-info.json` records the mod version, game version, target framework, configuration,
+git commit, and the compile time of the assembly (not the time of the build).
+
+## Mod version
+
+The mod version is never written in the project: it comes from git tags. A build takes the
+nearest `vX.Y.Z` tag in the history of the commit being built:
+
+| Commit being built | Mod version |
+|---|---|
+| The commit tagged `v1.2.0` | `1.2.0` |
+| N commits after it | `1.2.1-dev.N` |
+| No `vX.Y.Z` tag in its history, or no git checkout | `0.0.0-dev` |
+
+To release, tag the commit and push the tag:
+
+```powershell
+git tag v1.2.0
+git push origin v1.2.0
+```
+
+Pass `-p:ModVersion=1.2.3` to set the version explicitly. Uncommitted changes are not
+considered: a build of the tagged commit with local edits is still `1.2.0`.
+
+The version is used for:
+
+- `AssemblyVersion` and `AssemblyFileVersion` (`1.2.1.0`, without the pre-release part) and
+  `AssemblyInformationalVersion` (`1.2.1-dev.3+<full commit hash>`);
+- the `AssemblyMetadata` attribute `<AssemblyName>.Version`, read at runtime like the other
+  build metadata (see ExampleMod's `src/Core/BuildMetadata.cs`);
+- `"version"` in `build-info.json`.
+
+CI needs the full history and tags, or every build is `0.0.0-dev`: check out with
+`actions/checkout`'s `fetch-depth: 0`.
 
 ## Deploying to the game
 

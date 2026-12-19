@@ -57,9 +57,14 @@ public static class PublishCommand
         Description = "Build, verify (unless --no-verify), and stage the upload, then print what would be sent instead of contacting Steam.",
     };
 
+    private static readonly Option<bool> Force = new("--force")
+    {
+        Description = "Publish even when the build is not a release version: built from a commit without a vX.Y.Z tag, with no mod version recorded, or game versions built at different mod versions.",
+    };
+
     public static Command Create() =>
         new Command("publish", "Build every game version in release, verify the result (unless --no-verify), and upload it to the mod's Steam Workshop item. Needs the Steam client running and logged in to an account that owns RimWorld.")
-            .With(ChangeNote, ChangeNoteFile, CreateItem, SyncMetadata, SyncPreview, Visibility, NoBuild, NoVerify, DryRun, CommonOptions.AllowExperimental, CommonOptions.Dotnet)
+            .With(ChangeNote, ChangeNoteFile, CreateItem, SyncMetadata, SyncPreview, Visibility, NoBuild, NoVerify, DryRun, Force, CommonOptions.AllowExperimental, CommonOptions.Dotnet)
             .WithAction(Run);
 
     private static int Run(ParseResult result)
@@ -124,8 +129,9 @@ public static class PublishCommand
         try
         {
             var staged = ModStager.Stage(properties, table, properties.ModOutputDir, stage, version => allowExperimental && version.Experimental);
+            var modVersion = CheckReleaseVersion(staged.ModVersions, result.GetValue(Force));
             Console.WriteLine();
-            Console.WriteLine($"Staged {properties.ModName} ({string.Join(", ", staged.Included)}) for upload.");
+            Console.WriteLine($"Staged {properties.ModName} {modVersion} ({string.Join(", ", staged.Included)}) for upload.");
 
             using IWorkshopClient client = dryRun ? new DryRunWorkshopClient() : SteamWorkshopClient.Connect();
 
@@ -207,6 +213,56 @@ public static class PublishCommand
             }
         }
     }
+
+    /// <summary>
+    /// The mod version being published. Fails unless every staged game version was built at the same
+    /// release version (X.Y.Z, from a vX.Y.Z tag on the built commit); with <paramref name="force"/> it warns instead.
+    /// </summary>
+    internal static string CheckReleaseVersion(IReadOnlyDictionary<string, string?> modVersions, bool force)
+    {
+        var problem = UnversionedReason(modVersions);
+        if (problem is null)
+        {
+            return modVersions.Values.First()!;
+        }
+
+        if (!force)
+        {
+            throw new ToolException($"{problem} Tag the commit with vX.Y.Z and publish again, or pass --force to publish it anyway.");
+        }
+
+        Console.Error.WriteLine($"warning: {problem} Publishing anyway (--force).");
+        var distinct = modVersions.Values.Distinct().ToArray();
+        return distinct.Length == 1 && !string.IsNullOrEmpty(distinct[0]) ? distinct[0]! : "(unversioned)";
+    }
+
+    /// <summary>Why the built game versions are not one release version, or null when they are.</summary>
+    internal static string? UnversionedReason(IReadOnlyDictionary<string, string?> modVersions)
+    {
+        if (modVersions.Count == 0)
+        {
+            return "No game version was built.";
+        }
+
+        var unrecorded = modVersions.Where(pair => string.IsNullOrEmpty(pair.Value)).Select(pair => pair.Key).ToArray();
+        if (unrecorded.Length > 0)
+        {
+            return $"build-info.json records no mod version for game {string.Join(", ", unrecorded)} (built with an SDK older than tag versioning?).";
+        }
+
+        var distinct = modVersions.Values.Distinct(StringComparer.Ordinal).ToArray();
+        if (distinct.Length > 1)
+        {
+            return $"The game versions were built at different mod versions ({string.Join(", ", modVersions.Select(pair => $"{pair.Key}: {pair.Value}"))}). Rebuild them all.";
+        }
+
+        var version = distinct[0]!;
+        return ReleaseVersion.IsMatch(version)
+            ? null
+            : $"Mod version {version} is not a release: the built commit has no vX.Y.Z tag.";
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex ReleaseVersion = new(@"^\d+\.\d+\.\d+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     /// <summary>RimWorld's Workshop browser filters on the "Mod" tag and one tag per supported game version.</summary>
     internal static IReadOnlyList<string> Tags(AboutMetadata about, VersionTable table) =>

@@ -69,4 +69,20 @@ public class PackagingTests
 
         Assert.Contains("1.7_DEBUG", exception.Message);
     }
+
+    [Fact]
+    public void Stage_ReportsEachVersionsModVersion()
+    {
+        using var mod = new TestMod("1.6", "1.7");
+        mod.Write("build/TestMod/1.6/Assemblies/TestMod.dll");
+        mod.Write("build/TestMod/1.6/build-info.json", """{ "version": "1.2.0", "gameVersion": "1.6", "configuration": "1.6" }""");
+        mod.Write("build/TestMod/1.7/Assemblies/TestMod.dll");
+        mod.Write("build/TestMod/1.7/build-info.json", """{ "gameVersion": "1.7", "configuration": "1.7" }""");
+
+        var properties = RepoLayout.Discover(mod.Root).StaticProperties();
+        var result = ModStager.Stage(properties, mod.Table, properties.ModOutputDir, mod.PathOf("stage"), _ => false);
+
+        Assert.Equal("1.2.0", result.ModVersions["1.6"]);
+        Assert.Null(result.ModVersions["1.7"]);
+    }
 }

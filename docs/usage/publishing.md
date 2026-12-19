@@ -11,7 +11,11 @@ RimWorld's in-game uploader does.
 - the description is at most 8000 characters: `About.xml`'s `<description>`, or the
   converted BBCode when `README.md` has a
   [description section](workshop-description.md);
-- the generated files are up to date (`rim-mod-tool sync`).
+- the generated files are up to date (`rim-mod-tool sync`);
+- the build is a release version: every game version was built from a commit tagged
+  `vX.Y.Z` (see [Mod version](build-and-deploy.md#mod-version)). Untagged commits
+  (`1.2.1-dev.3`, `0.0.0-dev`), builds that record no version, and game versions built at
+  different versions are refused. `--force` publishes them anyway, with a warning.
 
 `Assets/About/Preview.png` is optional. When present it must be at most 1 MB; it is
 uploaded as the Workshop preview when the item is created, and on later updates only
@@ -55,6 +59,7 @@ it in Markdown in `README.md` instead and have it converted to Steam BBCode, see
   full description text, without contacting Steam.
 - `--no-build` uploads the existing release build.
 - `--no-verify` skips the `verify` checks and only builds (unless `--no-build`).
+- `--force` publishes a build that is not a release version.
 
 ## Steam libraries
 
