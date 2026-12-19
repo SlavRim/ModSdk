@@ -92,8 +92,11 @@ ExampleMod's own CI fails on that branch until 0.4.0 is published (its pins stil
 old version); that is expected. On release, `sdk-update` commits the pin bump onto
 `sdk/0.4.0` and proposes it, so the changes and the bump merge together. Merge it with a
 merge commit (the workflow does), so the commit the submodule pointed at stays on `main`.
-Plain `sdk-update` PRs, which hold only the generated pin bump, are squash-merged (or
-rebased, if squash merges are disabled) to keep `main` linear.
+Plain `sdk-update` PRs, which hold only the generated pin bump, land as one commit on `main`.
+When `main`'s last commit is already an earlier update, that commit is replaced instead
+(force-pushed), so consecutive updates leave one commit. The replaced commit, which an earlier
+ModSdk release's submodule may point at, stays fetchable through its PR's `refs/pull/<n>/head`;
+an update without such a ref (a squash merge) is never replaced.
 
 ## Local SDK development
 

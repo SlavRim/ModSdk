@@ -65,4 +65,6 @@ than trying to replace the existing one.
 - The app as a bypass actor of each `merge`-mode repository's default-branch ruleset (or of
   "Require a pull request" in classic branch protection), so `sdk-update` can merge its own
   PR once CI passes without an approval. Auto-merge is not used: it ignores bypasses and
-  would wait for an approval.
+  would wait for an approval. The bypass must also allow force pushes (classic branch
+  protection: list the app under "Allow force pushes"), so an update can replace the
+  previous one instead of adding a commit.
