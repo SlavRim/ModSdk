@@ -53,7 +53,8 @@ under `Assets/`, for example a mod built with an earlier version of this SDK) an
    rim-mod-tool verify
    ```
 
-Review the diff before committing: `sync` replaces `LoadFolders.xml`, `About.xml`
+Review the diff before committing: `sync` regenerates `LoadFolders.xml` (keeping extra
+entries for listed versions), and replaces `About.xml`
 `supportedVersions`, and the solution's configurations (see
 [Common migration issues](#common-migration-issues)). `setup` writes machine-specific
 files that must not be committed: `LocalPaths.props` and `src/Properties/launchSettings.json`.
@@ -96,7 +97,8 @@ old mod had.
      or old `bin/` and `obj/` folders;
    - your game files (`About/`, `Defs/`, `Languages/`, `Patches/`, `Textures/`, …) into
      `Assets/`, without old `Assemblies/` or `<version>/Assemblies/` folders: the SDK
-     builds those. Your `LoadFolders.xml` is replaced by `sync`.
+     builds those. Keep your `LoadFolders.xml`: `sync` keeps its extra entries for listed
+     versions (see [LoadFolders.xml](versions.md#loadfoldersxml)).
    - **Keep `About/PublishedFileId.txt`** if the mod is on the Workshop, so `publish`
      updates the existing item instead of requiring a new one.
 
@@ -230,7 +232,8 @@ Do the migration on a branch:
 ## Common migration issues
 
 - A root-level `.csproj` is not discovered; it must be under `src/`.
-- Existing custom `LoadFolders.xml` content is replaced by generated content.
+- `LoadFolders.xml` elements for versions missing from `versions.json` are dropped;
+  extra entries for listed versions are kept.
 - Existing `About.xml` `supportedVersions` is replaced by the `versions.json` list.
 - Existing `Debug`/`Release` solution configurations are replaced by version
   configurations.

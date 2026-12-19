@@ -28,6 +28,36 @@ not required to use the tool.
 `sync --check` changes nothing and exits with 1 when any of these files is out of date;
 use it in CI.
 
+## LoadFolders.xml
+
+Each version in `LoadFolders.xml` always loads `/` and its own folder (`1.6`). Add
+more folders, such as DLC or mod-compatibility folders, in either of two ways:
+
+- **Declare them in `versions.json`** with a `loadFolders` list on the version.
+  `ifModActive` and `ifModNotActive` take one packageId or a comma-separated list:
+
+  ```json
+  {
+    "version": "1.6",
+    "...": "...",
+    "loadFolders": [
+      { "path": "1.6/Odyssey", "ifModActive": "Ludeon.Rimworld.Odyssey" },
+      { "path": "1.6/DroneFactory", "ifModActive": "vanillaquestsexpanded.dronefactory" }
+    ]
+  }
+  ```
+
+- **Edit `LoadFolders.xml` directly.** `sync` keeps every entry already listed under
+  a version in `versions.json`, including its attributes, comments and order. It adds `/` and the
+  version folder if they are missing, adds declared entries that are not there yet,
+  and drops the elements for versions that are no longer listed.
+
+Because `sync` keeps existing entries, removing a declared entry from `versions.json`
+does not remove it from `LoadFolders.xml`. Delete it from both, or run `sync --force`,
+which rebuilds `LoadFolders.xml` from `versions.json` alone and discards every entry
+added by hand. `sync` stops with an error instead of overwriting a `LoadFolders.xml`
+that is not valid XML; `sync --force` replaces it.
+
 ## Conditional compilation symbols
 
 Each version defines `RW_<major>_<minor>` (for example `RW_1_7`) and

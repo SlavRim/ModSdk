@@ -55,6 +55,14 @@ public sealed class VersionTable
             {
                 throw new InvalidOperationException($"Version {version.Version} has no executable");
             }
+
+            foreach (var entry in version.LoadFolders ?? [])
+            {
+                if (string.IsNullOrWhiteSpace(entry.Path))
+                {
+                    throw new InvalidOperationException($"Version {version.Version} has a loadFolders entry with no path");
+                }
+            }
         }
 
         if (Find(DefaultVersion) is null)
@@ -74,12 +82,30 @@ public sealed class VersionDefinition
     public bool LocalRefsSupported { get; set; }
     public bool Experimental { get; set; }
 
+    /// <summary>Extra LoadFolders.xml entries for this version, loaded after <c>/</c> and the version folder.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<LoadFolderEntry>? LoadFolders { get; set; }
+
     public static bool IsValidVersion(string version) =>
         System.Text.RegularExpressions.Regex.IsMatch(version, @"^\d+\.\d+$");
 
     /// <summary>Parses a game version such as 1.7 for numeric comparison (so 1.10 sorts after 1.9).</summary>
     public static System.Version Parse(string version) =>
         System.Version.TryParse(version, out var parsed) ? parsed : new System.Version(0, 0);
+}
+
+/// <summary>A LoadFolders.xml entry: a folder relative to the mod root, optionally loaded only when mods are (not) active.</summary>
+public sealed class LoadFolderEntry
+{
+    public string Path { get; set; } = string.Empty;
+
+    /// <summary>Comma-separated packageIds; the folder loads when any of them is active.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? IfModActive { get; set; }
+
+    /// <summary>Comma-separated packageIds; the folder loads when none of them is active.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? IfModNotActive { get; set; }
 }
 
 public static class VersionTableStore

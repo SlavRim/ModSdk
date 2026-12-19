@@ -13,12 +13,18 @@ public static class SyncCommand
         Description = "Only check that generated files are up to date; exit with 1 if any are stale.",
     };
 
+    private static readonly Option<bool> Force = new("--force")
+    {
+        Description = "Regenerate LoadFolders.xml from versions.json only, discarding entries added to it by hand (also replaces a file that is not valid XML).",
+    };
+
     public static Command Create() =>
         new Command("sync", "Regenerate the files derived from versions.json, the project and the README: Generated/*.g.props, LoadFolders.xml, About.xml supportedVersions, packageId and description, solution configurations, and the README version table.")
             .With(Check)
-            .WithAction(result => Run(CommonOptions.Repo(result), result.GetValue(Check)));
+            .With(Force)
+            .WithAction(result => Run(CommonOptions.Repo(result), result.GetValue(Check), result.GetValue(Force)));
 
-    public static int Run(RepoLayout repo, bool check)
+    public static int Run(RepoLayout repo, bool check, bool force = false)
     {
         var table = VersionTableStore.Load(repo.VersionsFile);
         table.Validate();
@@ -30,7 +36,9 @@ public static class SyncCommand
 
         writer.Write(repo.VersionsPropsFile, VersionsPropsGenerator.Generate(table));
         writer.Write(repo.VersionSelectionFile, VersionSelectionGenerator.Generate(table));
-        writer.Write(Path.Combine(assetsDir, "LoadFolders.xml"), LoadFoldersGenerator.Generate(table));
+        var loadFoldersPath = Path.Combine(assetsDir, "LoadFolders.xml");
+        var currentLoadFolders = !force && File.Exists(loadFoldersPath) ? File.ReadAllText(loadFoldersPath) : null;
+        writer.Write(loadFoldersPath, LoadFoldersGenerator.Generate(table, currentLoadFolders));
 
         // The README is updated first, so a version table inside the description section is current.
         string? readme = null;

@@ -10,7 +10,7 @@ Commands (run `rim-mod-tool <command> --help` for details; `--root MOD_FOLDER` w
 with every command):
 
 ```text
-sync [--check]
+sync [--check] [--force]
 update [--check] [--no-restore] [--package-version VERSION] [--dotnet PATH]
 add-version --version 1.8 --ref-package 1.8.5033 [--target-framework TFM] [--executable FILE]
             [--managed-subdir PATH] [--local-refs-supported] [--experimental] [--make-default]
