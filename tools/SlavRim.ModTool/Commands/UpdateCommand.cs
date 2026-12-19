@@ -135,10 +135,29 @@ public static class UpdateCommand
     /// </summary>
     private static void UpdateGlobalTool(RepoLayout repo, string dotnet, string version, bool exact)
     {
+        // dotnet tool update reinstalls even the same version, which fails when that copy is the one running.
+        var current = GetGlobalToolVersion(repo, dotnet);
+        if (current is not null && !NeedsChange(version, current, exact))
+        {
+            Console.WriteLine($"Global tool {ToolPackageId} is already {current}.");
+            return;
+        }
+
         List<string> arguments = ["tool", "update", "--global", ToolPackageId, "--version", version];
         if (exact)
         {
             arguments.Add("--allow-downgrade");
+        }
+
+        // Windows locks the files of a running program, so the global tool cannot replace itself while it runs.
+        // Hand the update to a process that waits for this one to exit.
+        if (OperatingSystem.IsWindows() && IsUnderDirectory(AppContext.BaseDirectory, GlobalToolStoreDirectory()))
+        {
+            StartDeferredGlobalUpdate(repo, dotnet, arguments);
+            Console.WriteLine(
+                $"The global {ToolCommandName} is running this command, so it cannot replace itself now. " +
+                $"Updating it to {version} once this command exits; the result is printed below.");
+            return;
         }
 
         var exitCode = ProcessRunner.Run(dotnet, arguments, repo.Root);
@@ -148,6 +167,76 @@ public static class UpdateCommand
                 $"dotnet tool update --global failed (exit code {exitCode}). " +
                 $"Run it yourself: dotnet {string.Join(' ', arguments)}");
         }
+    }
+
+    /// <summary>Where dotnet installs this package as a global tool: .dotnet/tools/.store/&lt;id&gt; under DOTNET_CLI_HOME or the user profile.</summary>
+    private static string GlobalToolStoreDirectory()
+    {
+        var home = Environment.GetEnvironmentVariable("DOTNET_CLI_HOME");
+        if (string.IsNullOrEmpty(home))
+        {
+            home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        }
+
+        return Path.Combine(home, ".dotnet", "tools", ".store", ToolPackageId.ToLowerInvariant());
+    }
+
+    /// <summary>Whether <paramref name="path"/> is <paramref name="directory"/> or inside it, ignoring case and trailing separators.</summary>
+    internal static bool IsUnderDirectory(string path, string directory)
+    {
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        var parent = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
+        return full.Equals(parent, StringComparison.OrdinalIgnoreCase)
+               || full.StartsWith(parent + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Starts Windows PowerShell, sharing this console, to wait for this process to exit and then run
+    /// <c>dotnet</c> with <paramref name="arguments"/>.
+    /// </summary>
+    private static void StartDeferredGlobalUpdate(RepoLayout repo, string dotnet, IReadOnlyList<string> arguments)
+    {
+        var powershell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        if (!File.Exists(powershell))
+        {
+            powershell = "powershell.exe";
+        }
+
+        var startInfo = new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = powershell,
+            WorkingDirectory = repo.Root,
+            UseShellExecute = false,
+        };
+        foreach (var argument in (string[])["-NoLogo", "-NoProfile", "-NonInteractive", "-Command",
+                     DeferredUpdateScript(Environment.ProcessId, dotnet, arguments)])
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+
+        try
+        {
+            using var process = System.Diagnostics.Process.Start(startInfo);
+        }
+        catch (System.ComponentModel.Win32Exception exception)
+        {
+            throw new ToolException(
+                $"Could not start PowerShell to update the global tool ({exception.Message}). " +
+                $"After this command exits, run: dotnet {string.Join(' ', arguments)}");
+        }
+    }
+
+    /// <summary>The PowerShell script that waits for process <paramref name="processId"/> to exit, then runs the update and reports how it went.</summary>
+    internal static string DeferredUpdateScript(int processId, string dotnet, IReadOnlyList<string> arguments)
+    {
+        static string Quote(string value) => "'" + value.Replace("'", "''") + "'";
+
+        var command = $"dotnet {string.Join(' ', arguments)}";
+        return string.Join(
+            "; ",
+            $"Wait-Process -Id {processId} -Timeout 120 -ErrorAction SilentlyContinue",
+            $"& {Quote(dotnet)} {string.Join(' ', arguments.Select(Quote))}",
+            $"if ($LASTEXITCODE -ne 0) {{ Write-Host {Quote($"{ToolCommandName}: updating the global tool failed. Close every running {ToolCommandName} and run: {command}")} -ForegroundColor Red; exit $LASTEXITCODE }}");
     }
 
     private static void CheckGlobalTool(RepoLayout repo, string dotnet, string target, bool exact, List<string> outdated)

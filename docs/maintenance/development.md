@@ -51,7 +51,7 @@ For using the SDK in a mod, see the [usage docs](../README.md#usage).
 [`SlavRim/ExampleMod`](https://github.com/SlavRim/ExampleMod), with its own
 `global.json`, `.config/dotnet-tools.json`, and solution; it does not import
 anything from this repository's source tree. See
-[its README](../../ExampleMod/README.md) for the complete mod layout, commands, generated
+[its README](https://github.com/SlavRim/ExampleMod#readme) for the complete mod layout, commands, generated
 files, local paths, and version workflow.
 
 It pins the published packages:

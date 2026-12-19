@@ -81,4 +81,30 @@ public class UpdateTests
         Assert.Equal("0.3.3", Commands.UpdateCommand.ParseToolListVersion(output, "SlavRim.ModTool"));
         Assert.Null(Commands.UpdateCommand.ParseToolListVersion(output, "Other.Tool"));
     }
+
+    [Fact]
+    public void IsUnderDirectory_MatchesOnlyTheDirectoryAndItsContents()
+    {
+        var store = Path.Combine(Path.GetTempPath(), "tools", ".store", "slavrim.modtool");
+
+        Assert.True(Commands.UpdateCommand.IsUnderDirectory(Path.Combine(store, "0.3.4", "tools") + Path.DirectorySeparatorChar, store));
+        Assert.True(Commands.UpdateCommand.IsUnderDirectory(store, store + Path.DirectorySeparatorChar));
+        Assert.True(Commands.UpdateCommand.IsUnderDirectory(Path.Combine(store.ToUpperInvariant(), "x"), store));
+        Assert.False(Commands.UpdateCommand.IsUnderDirectory(store + "-other", store));
+        Assert.False(Commands.UpdateCommand.IsUnderDirectory(Path.GetTempPath(), store));
+    }
+
+    [Fact]
+    public void DeferredUpdateScript_WaitsThenRunsTheQuotedUpdate()
+    {
+        var script = Commands.UpdateCommand.DeferredUpdateScript(
+            1234,
+            @"C:\Program Files\it's\dotnet.exe",
+            ["tool", "update", "--global", "SlavRim.ModTool", "--version", "0.4.0"]);
+
+        var wait = script.IndexOf("Wait-Process -Id 1234", StringComparison.Ordinal);
+        var update = script.IndexOf(@"& 'C:\Program Files\it''s\dotnet.exe' 'tool' 'update' '--global' 'SlavRim.ModTool' '--version' '0.4.0'", StringComparison.Ordinal);
+        Assert.True(wait >= 0 && update > wait, script);
+        Assert.Contains("$LASTEXITCODE", script);
+    }
 }

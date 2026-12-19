@@ -3,13 +3,24 @@
 How to use SlavRim.ModSdk in a new mod. To convert an existing mod, see
 [Migrating an existing mod](migration.md).
 
-The easiest starting point is to copy [`ExampleMod`](../../ExampleMod/) and rename it.
+> [!IMPORTANT]
+> **Start from [ExampleMod](https://github.com/SlavRim/ExampleMod).** Copy it and rename it, as described in
+> [Starting from a copy of ExampleMod](migration.md#starting-from-a-copy-of-examplemod).
+> It already has everything the SDK needs: `global.json`, the tool manifest,
+> `versions.json`, the solution, the GitHub workflows, and `.gitignore`. For an existing
+> mod, [migrate it](migration.md) onto the same layout.
+>
+> Setting a mod up by hand, as below, is discouraged: it is easy to miss a file, and you
+> do not get ExampleMod's CI and SDK update workflows. The steps are kept here to explain
+> what each part does.
 
 ## Requirements
 
 - [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0)
 
-## 1. Pin the SDK
+## Manual setup (not recommended)
+
+### 1. Pin the SDK
 
 Create `global.json` in the mod root:
 
@@ -31,7 +42,7 @@ Replace `<latest>` with the latest version from nuget.org. You can find it with:
 dotnet package search SlavRim.ModSdk --exact-match
 ```
 
-## 2. Use it as the project SDK
+### 2. Use it as the project SDK
 
 `src/MyMod.csproj`:
 
@@ -54,7 +65,7 @@ Game assemblies are publicized by default with `Krafs.Publicizer`. Disable it wi
 dotnet build src/MyMod.csproj -p:PublicizeGameAssemblies=false
 ```
 
-## 3. Install the CLI
+### 3. Install the CLI
 
 ```powershell
 dotnet tool install -g SlavRim.ModTool
@@ -66,7 +77,9 @@ To update the pinned SDK and tool versions later (`-g` also updates the global t
 rim-mod-tool update -g
 ```
 
-## 4. Generate files and build
+On Windows a running program cannot replace its own files, so when the global `rim-mod-tool` runs this command it finishes the global update just after it exits and prints the result below the command's output.
+
+### 4. Generate files and build
 
 ```powershell
 rim-mod-tool sync
@@ -101,6 +114,6 @@ through the Actions variable `SDK_UPDATE_CHECK`:
 - `pr` for an update PR after each SDK release;
 - `merge` to also merge it once CI passes.
 
-See [ExampleMod's README](../../ExampleMod/README.md#ci). Set the variable once for an
+See [ExampleMod's README](https://github.com/SlavRim/ExampleMod#ci). Set the variable once for an
 organization to cover every mod. Without it, run the workflow by hand to check, and
 `rim-mod-tool update` (then `sync` and `verify`) to update.

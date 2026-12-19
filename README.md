@@ -13,8 +13,12 @@ game version, packages and deploys the mod, and publishes it to the Steam Worksh
 
 ## Quick start
 
-Requires the [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0). The easiest
-start is to copy [`ExampleMod`](ExampleMod/) and rename it. By hand:
+Requires the [.NET SDK 10](https://dotnet.microsoft.com/download/dotnet/10.0).
+
+**Start from [ExampleMod](https://github.com/SlavRim/ExampleMod)**: copy it and rename it (see
+[Starting from a copy of ExampleMod](docs/usage/migration.md#starting-from-a-copy-of-examplemod)),
+or [migrate an existing mod](docs/usage/migration.md) onto its layout. Manual setup is
+discouraged; for reference, it is:
 
 1. Pin the SDK in `global.json` (`"msbuild-sdks": { "SlavRim.ModSdk": "<latest>" }`).
 2. Use it in `src/MyMod.csproj`: `<Project Sdk="SlavRim.ModSdk">` with a `<ModName>`.

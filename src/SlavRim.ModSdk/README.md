@@ -81,5 +81,5 @@ Release builds map source paths to `/_/`; debug builds keep real paths so debugg
 find the sources. Set
 `DeterministicPaths=true` or `false` to override.
 
-See `ExampleMod/` for a complete standalone consumer repository that pins
+See [ExampleMod](https://github.com/SlavRim/ExampleMod) for a complete standalone consumer repository that pins
 `SlavRim.ModSdk` and `SlavRim.ModTool` from NuGet.

@@ -11,7 +11,7 @@ When the mod already has the layout the SDK expects (one project under `src/`, g
 under `Assets/`, for example a mod built with an earlier version of this SDK) and
 `rim-mod-tool` is installed, migration is five steps. Do them on a branch.
 
-1. **Copy `versions.json`** from [`ExampleMod`](../../ExampleMod/versions.json) to the mod root
+1. **Copy `versions.json`** from [`ExampleMod`](https://github.com/SlavRim/ExampleMod/blob/main/versions.json) to the mod root
    and delete the entries for game versions the mod does not support. If you remove the
    version named in `defaultVersion`, set it to one that is left.
 
@@ -24,7 +24,7 @@ under `Assets/`, for example a mod built with an earlier version of this SDK) an
    Then delete `MyMod.sln`. `migrate` keeps the old file, and the tool refuses to run
    with more than one solution in the mod root.
 
-3. **Copy the GitHub workflows** from ExampleMod's `.github/workflows/` to the mod's
+3. **Copy the GitHub workflows** from [ExampleMod's `.github/workflows/`](https://github.com/SlavRim/ExampleMod/tree/main/.github/workflows) to the mod's
    `.github/workflows/`:
    - `build.yml` builds every version and, on a tag, creates the release;
    - `sdk-update.yml` reports or applies SDK updates. It is opt-in through the
@@ -58,7 +58,7 @@ Review the diff before committing: `sync` replaces `LoadFolders.xml`, `About.xml
 [Common migration issues](#common-migration-issues)). `setup` writes machine-specific
 files that must not be committed: `LocalPaths.props` and `src/Properties/launchSettings.json`.
 If the mod's `.gitignore` does not exclude them (and `build/`), copy the relevant lines
-from [ExampleMod's `.gitignore`](../../ExampleMod/.gitignore).
+from [ExampleMod's `.gitignore`](https://github.com/SlavRim/ExampleMod/blob/main/.gitignore).
 
 If the mod is not in the SDK layout yet, follow the full steps below.
 
@@ -71,7 +71,8 @@ move your mod's source and assets into it, and rename it. This works whatever la
 old mod had.
 
 1. **Copy ExampleMod** to a new folder, for example `MyMod/`. Clone it or download it from
-   GitHub, or copy this repository's `ExampleMod/` folder. Leave out `.git/`, `build/`,
+   GitHub (it is also checked out as the `ExampleMod` submodule of the SDK repository).
+   Leave out `.git/`, `build/`,
    `bin/`, `obj/`, `LocalPaths.props` and `src/Properties/launchSettings.json` if they
    are there.
 
