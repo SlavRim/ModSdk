@@ -1,5 +1,6 @@
 using System.CommandLine;
 using SlavRim.ModTool.Cli;
+using SlavRim.ModTool.Generation;
 using SlavRim.ModTool.Infrastructure;
 using SlavRim.ModTool.Models;
 using SlavRim.ModTool.Packaging;
@@ -28,7 +29,7 @@ public static class PublishCommand
 
     private static readonly Option<bool> SyncMetadata = new("--sync-metadata")
     {
-        Description = "Also overwrite the item's title and description with <name> and <description> from About.xml. New items always get them.",
+        Description = "Also overwrite the item's title and description with About.xml's <name> and the description (README.md's DESCRIPTION section as Steam BBCode, or About.xml's <description>). New items always get them.",
     };
 
     private static readonly Option<bool> SyncPreview = new("--sync-preview")
@@ -78,13 +79,14 @@ public static class PublishCommand
 
         var properties = repo.Properties(dotnet);
         var about = AboutMetadata.Load(Path.Combine(properties.AboutDir, "About.xml"));
+        var description = WorkshopDescription(repo, about);
         var preview = Path.Combine(properties.AboutDir, "Preview.png");
         var changeNote = ReadChangeNote(result);
         var publishedFileId = PublishedFileIdFile.Read(properties.AboutDir);
         var create = result.GetValue(CreateItem);
         var syncPreview = (create || result.GetValue(SyncPreview)) && File.Exists(preview);
 
-        ValidateMetadata(about, syncPreview ? preview : null);
+        ValidateMetadata(about, description, syncPreview ? preview : null);
 
         if (publishedFileId is null && !create)
         {
@@ -152,7 +154,7 @@ public static class PublishCommand
                 Tags(about, table),
                 changeNote,
                 syncMetadata ? about.Name : null,
-                syncMetadata ? about.Description : null,
+                syncMetadata ? description : null,
                 result.GetValue(Visibility) ?? (isNew ? WorkshopVisibility.Private : null));
 
             var outcome = client.SubmitUpdate(update, new Progress());
@@ -235,16 +237,37 @@ public static class PublishCommand
         return text?.Trim().Replace("\r\n", "\n", StringComparison.Ordinal) ?? string.Empty;
     }
 
-    private static void ValidateMetadata(AboutMetadata about, string? preview)
+    /// <summary>
+    /// The Workshop description: README.md's DESCRIPTION section converted to Steam BBCode when the README
+    /// has one, otherwise About.xml's description as written.
+    /// </summary>
+    internal static string WorkshopDescription(RepoLayout repo, AboutMetadata about)
+    {
+        var markdown = File.Exists(repo.ReadmeFile) ? ReadmeDescription.Extract(File.ReadAllText(repo.ReadmeFile)) : null;
+        if (markdown is null)
+        {
+            return about.Description;
+        }
+
+        var description = ReadmeDescription.ToSteam(markdown, out var warnings);
+        foreach (var warning in warnings)
+        {
+            Console.Error.WriteLine($"warning: README.md description: {warning}.");
+        }
+
+        return description;
+    }
+
+    private static void ValidateMetadata(AboutMetadata about, string description, string? preview)
     {
         if (about.Name.Length > SteamWorkshop.MaxTitleLength)
         {
             throw new ToolException($"About.xml <name> is {about.Name.Length} characters; the Workshop allows {SteamWorkshop.MaxTitleLength}.");
         }
 
-        if (about.Description.Length > SteamWorkshop.MaxDescriptionLength)
+        if (description.Length > SteamWorkshop.MaxDescriptionLength)
         {
-            throw new ToolException($"About.xml <description> is {about.Description.Length} characters; the Workshop allows {SteamWorkshop.MaxDescriptionLength}.");
+            throw new ToolException($"The Workshop description is {description.Length} characters; the Workshop allows {SteamWorkshop.MaxDescriptionLength}.");
         }
 
         if (preview is null)

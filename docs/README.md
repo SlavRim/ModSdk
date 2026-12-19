@@ -1,0 +1,20 @@
+# Documentation
+
+## Usage
+
+For mod authors using the SDK in a mod.
+
+- [Getting started](usage/getting-started.md) — pin the SDK, set up the project, install the CLI, first build
+- [Migrating an existing mod](usage/migration.md) — quick path, starting from ExampleMod, full in-place migration
+- [Version definitions](usage/versions.md) — `versions.json`, generated files, `RW_*` symbols
+- [Build output and deployment](usage/build-and-deploy.md) — `build/<ModName>/`, deploying to the game, zip packages
+- [Publishing to the Steam Workshop](usage/publishing.md) — `rim-mod-tool publish`
+- [Workshop description from the README](usage/workshop-description.md) — Markdown to Steam BBCode and in-game text: what is supported and what is not
+- [Command reference](usage/cli.md) — every `rim-mod-tool` command and option
+
+## Maintenance
+
+For contributors working on the SDK, the tool, and their releases.
+
+- [Developing the SDK](maintenance/development.md) — clone, build and test, ExampleMod, local package feed, CI
+- [Releasing](maintenance/release.md) — versioning, verification, tagging, release requirements

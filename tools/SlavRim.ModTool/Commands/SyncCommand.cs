@@ -14,7 +14,7 @@ public static class SyncCommand
     };
 
     public static Command Create() =>
-        new Command("sync", "Regenerate the files derived from versions.json and the project: Generated/*.g.props, LoadFolders.xml, About.xml supportedVersions and packageId, solution configurations, and the README version table.")
+        new Command("sync", "Regenerate the files derived from versions.json, the project and the README: Generated/*.g.props, LoadFolders.xml, About.xml supportedVersions, packageId and description, solution configurations, and the README version table.")
             .With(Check)
             .WithAction(result => Run(CommonOptions.Repo(result), result.GetValue(Check)));
 
@@ -32,10 +32,24 @@ public static class SyncCommand
         writer.Write(repo.VersionSelectionFile, VersionSelectionGenerator.Generate(table));
         writer.Write(Path.Combine(assetsDir, "LoadFolders.xml"), LoadFoldersGenerator.Generate(table));
 
+        // The README is updated first, so a version table inside the description section is current.
+        string? readme = null;
+        if (File.Exists(repo.ReadmeFile))
+        {
+            readme = File.ReadAllText(repo.ReadmeFile);
+            var updated = ReadmeTableGenerator.Replace(readme, table);
+            if (updated is not null)
+            {
+                writer.Write(repo.ReadmeFile, updated);
+                readme = updated;
+            }
+        }
+
         var aboutPath = Path.Combine(assetsDir, "About", "About.xml");
         if (File.Exists(aboutPath))
         {
-            writer.Write(aboutPath, AboutUpdater.Update(File.ReadAllText(aboutPath), table, ResolvePackageId(repo)));
+            var description = DescriptionFromReadme(readme);
+            writer.Write(aboutPath, AboutUpdater.Update(File.ReadAllText(aboutPath), table, ResolvePackageId(repo), description));
         }
 
         if (repo.SolutionFile is not null)
@@ -47,15 +61,6 @@ public static class SyncCommand
                     table,
                     repo.ProjectFile,
                     repo.SolutionFile));
-        }
-
-        if (File.Exists(repo.ReadmeFile))
-        {
-            var readme = ReadmeTableGenerator.Replace(File.ReadAllText(repo.ReadmeFile), table);
-            if (readme is not null)
-            {
-                writer.Write(repo.ReadmeFile, readme);
-            }
         }
 
         if (check)
@@ -91,6 +96,15 @@ public static class SyncCommand
 
         return 0;
     }
+
+    /// <summary>
+    /// The About.xml description (Unity rich text) from the README's DESCRIPTION section, or null to keep
+    /// the one written in About.xml when the README has no such section.
+    /// </summary>
+    private static string? DescriptionFromReadme(string? readme) =>
+        readme is not null && ReadmeDescription.Extract(readme) is { } markdown
+            ? ReadmeDescription.ToRimWorld(markdown)
+            : null;
 
     /// <summary>
     /// The project's PackageId: read from the project file when it is a plain value there, otherwise

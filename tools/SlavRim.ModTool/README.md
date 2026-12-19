@@ -70,6 +70,11 @@ item's id to `Assets/About/PublishedFileId.txt`. Later runs update that item. Us
 `--dry-run` to see what would be uploaded, and `--no-verify` to skip the `verify` checks
 and only build before publishing.
 
+When `README.md` wraps part of itself in `<!-- DESCRIPTION:START -->` and
+`<!-- DESCRIPTION:END -->`, that Markdown becomes the mod description: `sync` writes it to
+`About.xml` as Unity rich text for the in-game mod list, and `publish` sends it to the
+Workshop converted to Steam BBCode (with `--create` or `--sync-metadata`).
+
 `update` queries NuGet for the latest stable `SlavRim.ModSdk` and `SlavRim.ModTool`
 versions and updates `global.json` and the local tool manifest, creating them when
 missing. It does not downgrade a pin that is already newer than the latest published

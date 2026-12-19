@@ -28,6 +28,15 @@ public sealed class DryRunWorkshopClient : IWorkshopClient
             Console.WriteLine($"    {Path.GetRelativePath(update.ContentDirectory, file).Replace('\\', '/')}");
         }
 
+        if (!string.IsNullOrEmpty(update.Description))
+        {
+            Console.WriteLine("  description text:");
+            foreach (var line in update.Description.Split('\n'))
+            {
+                Console.WriteLine($"    {line}");
+            }
+        }
+
         return new WorkshopResult(NeedsLegalAgreement: false);
     }
 

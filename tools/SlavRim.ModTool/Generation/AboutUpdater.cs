@@ -8,10 +8,10 @@ namespace SlavRim.ModTool.Generation;
 public static partial class AboutUpdater
 {
     /// <summary>
-    /// Sets supportedVersions from versions.json and, when <paramref name="packageId"/> is given,
-    /// packageId from the project's PackageId.
+    /// Sets supportedVersions from versions.json, packageId from the project's PackageId when
+    /// <paramref name="packageId"/> is given, and the description when <paramref name="description"/> is given.
     /// </summary>
-    public static string Update(string current, VersionTable table, string? packageId = null)
+    public static string Update(string current, VersionTable table, string? packageId = null, string? description = null)
     {
         var document = XDocument.Parse(current);
         var root = document.Root
@@ -50,10 +50,10 @@ public static partial class AboutUpdater
         }
         else
         {
-            var description = root.Element("description");
-            if (description is not null)
+            var descriptionElement = root.Element("description");
+            if (descriptionElement is not null)
             {
-                description.AddBeforeSelf(supported);
+                descriptionElement.AddBeforeSelf(supported);
             }
             else
             {
@@ -61,7 +61,30 @@ public static partial class AboutUpdater
             }
         }
 
+        if (description is not null)
+        {
+            SetDescription(root, description);
+        }
+
         return XmlIo.Save(document);
+    }
+
+    /// <summary>Rich-text tags are kept readable in a CDATA section instead of being escaped.</summary>
+    private static void SetDescription(XElement root, string description)
+    {
+        XNode content = description.IndexOfAny(['<', '>', '&']) >= 0 && !description.Contains("]]>", StringComparison.Ordinal)
+            ? new XCData(description)
+            : new XText(description);
+
+        var existing = root.Element("description");
+        if (existing is not null)
+        {
+            existing.ReplaceNodes(content);
+        }
+        else
+        {
+            root.Add(new XElement("description", content));
+        }
     }
 
     /// <summary>
