@@ -33,6 +33,12 @@ against the local game when its install is known, matches the version, and
 `versions.json` allows it; otherwise against NuGet reference assemblies. `publish` and
 `package --build` always build Release with NuGet references.
 
+`verify` also compares translations: for each game version it gathers the `Keyed` keys of
+every language from the `Languages/` folders that version loads (per `LoadFolders.xml`) and
+prints a `WARN` line for keys missing from a language or not present in English, for
+duplicate keys, and for languages with no `Keyed` files. These are warnings only; they do
+not fail `verify` or `publish`.
+
 Unknown options are errors. Set `RIM_MOD_TOOL_DEBUG=1` to print stack traces with errors.
 
 More detail per topic:

@@ -4,6 +4,7 @@ using System.Xml.Linq;
 using SlavRim.ModTool.Cli;
 using SlavRim.ModTool.Infrastructure;
 using SlavRim.ModTool.Models;
+using SlavRim.ModTool.Verification;
 
 namespace SlavRim.ModTool.Commands;
 
@@ -23,7 +24,7 @@ public static class VerifyCommand
         new Command(
                 "verify",
                 "Build game versions as build does (deploying them to the game unless --no-deploy is given) and check the packaged output: " +
-                "About.xml, LoadFolders.xml, assemblies, build-info.json, and language XML.")
+                "About.xml, LoadFolders.xml, assemblies, build-info.json, and language XML; warns when translations' Keyed keys differ from English.")
             .With(Versions, Configuration, NoBuild, CommonOptions.NoDeploy, CommonOptions.AllowExperimental, CommonOptions.Refs, CommonOptions.Dotnet)
             .WithAction(Run);
 
@@ -83,8 +84,14 @@ public static class ModVerifier
         }
 
         CheckLanguages(modRoot, failures);
+        var warnings = CheckTranslationKeys(modRoot, versions);
 
         Console.WriteLine();
+        if (warnings > 0)
+        {
+            Console.WriteLine($"{warnings} warning(s); they do not fail verification.");
+        }
+
         var experimental = versions.Where(version => version.Experimental).Select(version => version.Version).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var fatal = options.AllowExperimental
             ? failures.Where(failure => failure.Version is null || !experimental.Contains(failure.Version)).ToList()
@@ -279,6 +286,63 @@ public static class ModVerifier
                 Fail(failures, null, $"language XML is invalid: {file}: {exception.Message}");
             }
         }
+    }
+
+    /// <summary>
+    /// Warns (without failing) when a language's Keyed keys differ from English. Each game version is
+    /// checked against the Languages folders it loads per LoadFolders.xml (the mod root alone when there
+    /// is no LoadFolders.xml); a warning shared by every version is printed once without a version.
+    /// Returns the number of warnings.
+    /// </summary>
+    private static int CheckTranslationKeys(string modRoot, IReadOnlyList<VersionDefinition> versions)
+    {
+        XDocument? loadFolders = null;
+        try
+        {
+            var path = Path.Combine(modRoot, "LoadFolders.xml");
+            loadFolders = File.Exists(path) ? XDocument.Load(path) : null;
+        }
+        catch (Exception exception) when (exception is System.Xml.XmlException or IOException)
+        {
+            // Reported by CheckLoadFolders; fall back to the mod root.
+        }
+
+        var found = new List<(string Message, List<string> Versions)>();
+        foreach (var version in versions)
+        {
+            var folders = loadFolders?.Descendants($"v{version.Version}").FirstOrDefault()?.Elements("li").Select(entry => entry.Value.Trim()).ToList();
+            var roots = (folders is { Count: > 0 } ? folders : ["/"])
+                .Select(name => Path.Combine(name == "/" ? modRoot : Path.Combine(modRoot, name), "Languages"));
+
+            foreach (var message in TranslationChecker.Check(roots))
+            {
+                var index = found.FindIndex(entry => entry.Message == message);
+                if (index < 0)
+                {
+                    found.Add((message, [version.Version]));
+                }
+                else
+                {
+                    found[index].Versions.Add(version.Version);
+                }
+            }
+        }
+
+        foreach (var (message, affected) in found)
+        {
+            Warn(affected.Count == versions.Count ? $"translations: {message}" : $"translations ({string.Join(", ", affected)}): {message}");
+        }
+
+        return found.Count;
+    }
+
+    private static void Warn(string message)
+    {
+        var original = Console.ForegroundColor;
+        Console.ForegroundColor = ConsoleColor.Yellow;
+        Console.Write("WARN ");
+        Console.ForegroundColor = original;
+        Console.WriteLine(message);
     }
 
     private static void Info(string message)
