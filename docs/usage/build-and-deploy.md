@@ -38,7 +38,8 @@ The version is used for:
 - `AssemblyVersion` and `AssemblyFileVersion` (`1.2.1.0`, without the pre-release part) and
   `AssemblyInformationalVersion` (`1.2.1-dev.3+<full commit hash>`);
 - the `AssemblyMetadata` attribute `<AssemblyName>.Version`, read at runtime like the other
-  build metadata (see ExampleMod's `src/Core/BuildMetadata.cs`);
+  build metadata by `BuildMetadata.Version` in ExampleMod's `src/BuildMetadata.cs`
+  (which `rim-mod-tool setup` adds to a mod it switches to the SDK);
 - `"version"` in `build-info.json`.
 
 CI needs the full history and tags, or every build is `0.0.0-dev`: check out with

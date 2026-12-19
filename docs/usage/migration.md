@@ -43,7 +43,10 @@ under `Assets/`, for example a mod built with an earlier version of this SDK) an
    - `update` pins the latest SDK and tool in `global.json` and
      `.config/dotnet-tools.json`, creating them when missing.
    - `setup` switches the project to `Sdk="SlavRim.ModSdk"` if needed and writes the
-     local game paths and launch settings.
+     local game paths and launch settings. When it switches the project, it also adds
+     `src/BuildMetadata.cs` (ExampleMod's class that reads the mod version, game
+     version, and commit the SDK writes into the assembly) unless the project already has a
+     `BuildMetadata.cs`.
    - `sync` regenerates the files listed under [What gets regenerated](#what-gets-regenerated),
      including the solution's configurations.
 
@@ -88,7 +91,7 @@ old mod had.
 
 3. **Remove the example content**: `src/Mod.cs`, `src/Definitions.cs`,
    `Assets/Languages/`, and `Assets/About/Preview.png`.
-   `src/Core/BuildMetadata.cs` reads the build information the SDK writes into the
+   `src/BuildMetadata.cs` reads the build information the SDK writes into the
    assembly (game version, configuration, commit); keep it and change its namespace, or
    delete it.
 
@@ -144,7 +147,8 @@ Do the migration on a branch:
    `src/` or keep a separate solution for them.
 
 4. Change the project SDK (`rim-mod-tool setup` in step 8 does this for a
-   `Microsoft.NET.Sdk` project) and remove old build settings that conflict with the SDK:
+   `Microsoft.NET.Sdk` project, and then also adds `src/BuildMetadata.cs`; when you
+   change it by hand, copy that file from ExampleMod if you want it) and remove old build settings that conflict with the SDK:
    ```xml
    <Project Sdk="SlavRim.ModSdk">
        <PropertyGroup>
