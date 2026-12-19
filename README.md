@@ -277,8 +277,9 @@ Requirements:
   `<description>` (at most 8000 characters);
 - the generated version files are up to date (`rim-mod-tool sync`).
 
-`Assets/About/Preview.png` is optional. When present it must be at most 1 MB and is
-uploaded as the Workshop preview; without it, the item keeps its current preview.
+`Assets/About/Preview.png` is optional. When present it must be at most 1 MB; it is
+uploaded as the Workshop preview when the item is created, and on later updates only
+with `--sync-preview`. Otherwise the item keeps its current preview.
 
 First publication creates the item and saves its id to
 `Assets/About/PublishedFileId.txt`; commit that file. The new item is private
@@ -295,9 +296,10 @@ rim-mod-tool publish --change-note "Fix a crash when loading saves"
 rim-mod-tool publish --change-note-file CHANGELOG-latest.md
 ```
 
-An update uploads the content, the preview image (if any), and the tags (`Mod` plus every
-supported version, which RimWorld's Workshop browser filters on). It keeps the title
-and description edited on Steam unless `--sync-metadata` is passed, and keeps the
+An update uploads the content and the tags (`Mod` plus every supported version, which
+RimWorld's Workshop browser filters on). It keeps the title and description edited on
+Steam unless `--sync-metadata` is passed, keeps the preview image unless
+`--sync-preview` is passed, and keeps the
 visibility unless `--visibility Public|FriendsOnly|Private|Unlisted` is passed.
 
 Use `--dry-run` to build, verify, and list exactly what would be uploaded without
@@ -454,7 +456,7 @@ verify [--version 1.7] [-c Release|Debug] [--no-build] [--no-deploy] [--allow-ex
 matrix [--github-output]
 package [--build] [--artifacts PATH] [--output FILE] [--allow-missing] [--allow-experimental] [--dotnet PATH]
 publish [--change-note TEXT | --change-note-file FILE] [--create] [--sync-metadata]
-        [--visibility Public|FriendsOnly|Private|Unlisted] [--no-build] [--no-verify] [--dry-run]
+        [--sync-preview] [--visibility Public|FriendsOnly|Private|Unlisted] [--no-build] [--no-verify] [--dry-run]
         [--allow-experimental] [--dotnet PATH]
 ```
 

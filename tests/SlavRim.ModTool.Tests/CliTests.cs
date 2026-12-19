@@ -90,6 +90,16 @@ public class CliTests
     }
 
     [Fact]
+    public void Publish_SyncsPreviewOnlyWhenAsked()
+    {
+        Assert.False(Parse("publish").GetValue<bool>("--sync-preview"));
+
+        var result = Parse("publish --sync-preview");
+        Assert.Empty(result.Errors);
+        Assert.True(result.GetValue<bool>("--sync-preview"));
+    }
+
+    [Fact]
     public void Publish_ParsesVisibility()
     {
         var result = Parse("publish --visibility friendsonly --create");

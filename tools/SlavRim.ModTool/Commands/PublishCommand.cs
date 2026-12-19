@@ -31,6 +31,11 @@ public static class PublishCommand
         Description = "Also overwrite the item's title and description with <name> and <description> from About.xml. New items always get them.",
     };
 
+    private static readonly Option<bool> SyncPreview = new("--sync-preview")
+    {
+        Description = "Also replace the item's preview image with About/Preview.png. New items always get it when the file exists.",
+    };
+
     private static readonly Option<WorkshopVisibility?> Visibility = new("--visibility")
     {
         Description = "Set the item's visibility. New items default to Private so they can be checked before going public; existing items keep theirs.",
@@ -53,7 +58,7 @@ public static class PublishCommand
 
     public static Command Create() =>
         new Command("publish", "Build every game version in release, verify the result (unless --no-verify), and upload it to the mod's Steam Workshop item. Needs the Steam client running and logged in to an account that owns RimWorld.")
-            .With(ChangeNote, ChangeNoteFile, CreateItem, SyncMetadata, Visibility, NoBuild, NoVerify, DryRun, CommonOptions.AllowExperimental, CommonOptions.Dotnet)
+            .With(ChangeNote, ChangeNoteFile, CreateItem, SyncMetadata, SyncPreview, Visibility, NoBuild, NoVerify, DryRun, CommonOptions.AllowExperimental, CommonOptions.Dotnet)
             .WithAction(Run);
 
     private static int Run(ParseResult result)
@@ -77,8 +82,9 @@ public static class PublishCommand
         var changeNote = ReadChangeNote(result);
         var publishedFileId = PublishedFileIdFile.Read(properties.AboutDir);
         var create = result.GetValue(CreateItem);
+        var syncPreview = (create || result.GetValue(SyncPreview)) && File.Exists(preview);
 
-        ValidateMetadata(about, preview);
+        ValidateMetadata(about, syncPreview ? preview : null);
 
         if (publishedFileId is null && !create)
         {
@@ -142,7 +148,7 @@ public static class PublishCommand
             var update = new WorkshopUpdate(
                 publishedFileId.Value,
                 stage,
-                File.Exists(preview) ? Path.Combine(stage, "About", "Preview.png") : null,
+                syncPreview ? Path.Combine(stage, "About", "Preview.png") : null,
                 Tags(about, table),
                 changeNote,
                 syncMetadata ? about.Name : null,
@@ -229,7 +235,7 @@ public static class PublishCommand
         return text?.Trim().Replace("\r\n", "\n", StringComparison.Ordinal) ?? string.Empty;
     }
 
-    private static void ValidateMetadata(AboutMetadata about, string preview)
+    private static void ValidateMetadata(AboutMetadata about, string? preview)
     {
         if (about.Name.Length > SteamWorkshop.MaxTitleLength)
         {
@@ -241,7 +247,7 @@ public static class PublishCommand
             throw new ToolException($"About.xml <description> is {about.Description.Length} characters; the Workshop allows {SteamWorkshop.MaxDescriptionLength}.");
         }
 
-        if (!File.Exists(preview))
+        if (preview is null)
         {
             return;
         }
