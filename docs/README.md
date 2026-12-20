@@ -17,4 +17,4 @@ For mod authors using the SDK in a mod.
 For contributors working on the SDK, the tool, and their releases.
 
 - [Developing the SDK](maintenance/development.md) — clone, build and test, ExampleMod, local package feed, CI
-- [Releasing](maintenance/release.md) — versioning, verification, tagging, release requirements
+- [Releasing](maintenance/release.md) — publishing a version with `rim-sdk-tool publish`, release requirements

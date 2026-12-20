@@ -1,51 +1,59 @@
 # Releasing
 
-The release workflow is tag-driven. Use a version like `X.Y.Z` (for example `0.2.1`).
+Releases are tag-driven: pushing a `vX.Y.Z` tag runs the release workflow. Create and push
+the tag with `rim-sdk-tool publish`, which validates the release first.
 
-## 1. Update the version
+## 1. Prepare
 
-The SDK and tool share one version in `Version.props`. CI packs that version for
-builds that are not tags.
+Commit and push everything that goes into the release; `publish` refuses uncommitted
+changes, because it validates the working tree but tags `HEAD`.
 
 Do not touch ExampleMod's pins; they move after publication (see
 [ExampleMod](development.md#examplemod)). If the release needs ExampleMod changes, have
 the submodule point at its `sdk/X.Y.Z` branch.
 
-## 2. Verify before tagging
+## 2. Publish
 
 ```powershell
-dotnet build ModSDK.slnx -c Release
-dotnet test ModSDK.slnx -c Release --no-build
-dotnet run --project tools/SlavRim.ModTool -- sync --check --root ExampleMod
+rim-sdk-tool publish patch      # or minor, major, or X.Y.Z
 ```
 
-To test ExampleMod against the unpublished packages, use the local feed (see
-[Local SDK development](development.md#local-sdk-development)):
+`rim-sdk-tool` is the [`SlavRim.SdkTool`](../../tools/SlavRim.SdkTool/README.md) global
+tool (`dotnet tool install -g SlavRim.SdkTool`). Until a release has published it, run it
+from source instead: `dotnet run --project tools/SlavRim.SdkTool -- publish patch`.
 
-```powershell
-Copy-Item NuGet.config.example NuGet.config
-$env:NUGET_PACKAGES = "$PWD/artifacts/nuget-packages"
-Remove-Item -Recurse -Force artifacts/nuget-packages/slavrim.* -ErrorAction Ignore
-dotnet pack src/SlavRim.ModSdk/SlavRim.ModSdk.csproj -c Release -o artifacts/local-packages
-dotnet pack tools/SlavRim.ModTool/SlavRim.ModTool.csproj -c Release -o artifacts/local-packages
-dotnet build ExampleMod/src/ExampleMod.csproj -c 1.7_DEBUG
-dotnet run --project tools/SlavRim.ModTool -- verify --root ExampleMod --version 1.7 --no-build
-Remove-Item NuGet.config
-```
+`publish`:
 
-## 3. Commit and tag
+1. **Resolves the version.** `patch`, `minor` or `major` bumps the latest `vX.Y.Z` tag; an
+   explicit `X.Y.Z` must be above it. The remote's tags are fetched first, so tags pushed
+   from elsewhere count.
+2. **Checks that you can publish**, before anything slow: no uncommitted changes, and push
+   access to the remote (a `git push --dry-run` of the tag). Without write access to the
+   repository it stops here; ask a maintainer to publish.
+3. **Builds and validates the release packages** the way CI does: builds the solution in
+   Release, runs the tests, packs `SlavRim.ModSdk`, `SlavRim.ModTool` and `SlavRim.SdkTool`
+   at the release version into `artifacts/packages`, then builds and verifies every game version of
+   ExampleMod (a clean copy at the commit the submodule points at) against those packages,
+   including `sync --check`. The ExampleMod submodule is not changed, and the unpublished
+   version is removed from the NuGet cache afterwards.
+4. **Tags and pushes.** If the commit is not on any branch of the remote, it offers to push
+   the current branch first. If the tag push is rejected (a protected-tag rule, for
+   example, which the dry run cannot detect), the local tag is deleted again so you can
+   simply rerun.
 
-```powershell
-git add -A
-git commit -m "Release X.Y.Z"
-git push origin main
+Step 3 is `rim-sdk-tool pack --release` at the release version, and leaves the packages in
+`artifacts/packages`. To check a release without publishing it, run that alone, or add
+`--dry-run` to `publish`, which also runs the checks of step 2 but reports uncommitted
+changes and missing push access as warnings and tags nothing.
 
-git tag "vX.Y.Z"
-git push origin "vX.Y.Z"
-```
+Other options: `--remote NAME` (default: the branch's remote, then `origin`), `--yes` to
+answer every question with yes. `Version.props` is not involved: it only sets the version
+CI packs for builds that are not tags.
 
-Pushing the tag runs the full build, packs `SlavRim.ModSdk` and `SlavRim.ModTool`
-using the tag version, publishes both to nuget.org with Trusted Publishing,
+## 3. What the tag does
+
+Pushing the tag runs the full build, packs `SlavRim.ModSdk`, `SlavRim.ModTool` and
+`SlavRim.SdkTool` using the tag version, publishes all three to nuget.org with Trusted Publishing,
 creates the GitHub release, and notifies every repository the app is installed on. Those
 whose `sdk-update` workflow is in `pr` or `merge` mode open (and, for `merge`, merge) the PR
 that moves them to the new version.

@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<Import Project="..\..\Version.props" />
+
+	<!-- Maintainer tooling for this repository (not for mods); published with the SDK and rim-mod-tool. -->
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<LangVersion>latest</LangVersion>
+		<AssemblyName>rim-sdk-tool</AssemblyName>
+		<RootNamespace>SlavRim.SdkTool</RootNamespace>
+		<PackAsTool>true</PackAsTool>
+		<ToolCommandName>rim-sdk-tool</ToolCommandName>
+		<PackageId>SlavRim.SdkTool</PackageId>
+		<Authors>SlavRim</Authors>
+		<Description>Maintainer tooling for the SlavRim.ModSdk repository: local package testing and releases.</Description>
+		<PackageTags>rimworld;mod;sdk;tool;cli</PackageTags>
+		<PackageProjectUrl>https://github.com/SlavRim/ModSdk</PackageProjectUrl>
+		<RepositoryUrl>https://github.com/SlavRim/ModSdk</RepositoryUrl>
+		<RepositoryType>git</RepositoryType>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<None Include="README.md" Pack="true" PackagePath="\" />
+		<InternalsVisibleTo Include="SlavRim.SdkTool.Tests" />
+	</ItemGroup>
+
+	<!-- Shared with rim-mod-tool, without referencing it (and its Steamworks payload). -->
+	<ItemGroup>
+		<Compile Include="..\SlavRim.ModTool\Cli\CommandExtensions.cs" Link="Shared\CommandExtensions.cs" />
+		<Compile Include="..\SlavRim.ModTool\Infrastructure\ProcessRunner.cs" Link="Shared\ProcessRunner.cs" />
+		<Compile Include="..\SlavRim.ModTool\Infrastructure\DotnetLocator.cs" Link="Shared\DotnetLocator.cs" />
+		<Compile Include="..\SlavRim.ModTool\Infrastructure\GitRemote.cs" Link="Shared\GitRemote.cs" />
+		<Compile Include="..\SlavRim.ModTool\Infrastructure\ReleaseTag.cs" Link="Shared\ReleaseTag.cs" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="System.CommandLine" Version="2.0.15" />
+	</ItemGroup>
+
+</Project>

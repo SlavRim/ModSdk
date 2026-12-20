@@ -6,6 +6,9 @@ game version, packages and deploys the mod, and publishes it to the Steam Worksh
 - **`src/SlavRim.ModSdk`** — the MSBuild SDK (packs to `SlavRim.ModSdk.nupkg`).
 - **`tools/SlavRim.ModTool`** — `rim-mod-tool`, a cross-platform C# CLI that manages
   versions, builds, and Workshop uploads.
+- **`tools/SlavRim.SdkTool`** — `rim-sdk-tool`, maintainer tooling for this repository:
+  local test packs and publishing SDK versions. Published with every release as
+  `SlavRim.SdkTool`.
 - **`ExampleMod`** — a git submodule pointing at
   [SlavRim/ExampleMod](https://github.com/SlavRim/ExampleMod), a standalone
   user-end mod repository that consumes the packaged SDK from NuGet.
@@ -58,7 +61,7 @@ For contributors working on the SDK, the tool, and their releases.
 | Topic | What it covers |
 |---|---|
 | [Developing the SDK](docs/maintenance/development.md) | Cloning, building and testing, ExampleMod, local package feed, CI |
-| [Releasing](docs/maintenance/release.md) | Versioning, verification, tagging, and release requirements |
+| [Releasing](docs/maintenance/release.md) | Publishing a version with `rim-sdk-tool publish`, and release requirements |
 
 ## Highlights
 

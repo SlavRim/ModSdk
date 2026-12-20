@@ -39,10 +39,11 @@ jobs:
           if (-not $version) { throw "Could not determine the package version." }
           "version=$version" >> $env:GITHUB_OUTPUT
 
-      - name: Pack SDK and tool
+      - name: Pack SDK and tools
         run: |
           dotnet pack src/SlavRim.ModSdk/SlavRim.ModSdk.csproj -c Release -p:Version=${{ steps.package.outputs.version }} -o artifacts/packages
           dotnet pack tools/SlavRim.ModTool/SlavRim.ModTool.csproj -c Release -p:Version=${{ steps.package.outputs.version }} -o artifacts/packages
+          dotnet pack tools/SlavRim.SdkTool/SlavRim.SdkTool.csproj -c Release -p:Version=${{ steps.package.outputs.version }} -o artifacts/packages
 
       - name: Upload SDK packages
         uses: actions/upload-artifact@v4
@@ -127,7 +128,8 @@ jobs:
           $version = $env:GITHUB_REF.Substring(11)
           $expected = @(
             "SlavRim.ModSdk.$version.nupkg",
-            "SlavRim.ModTool.$version.nupkg"
+            "SlavRim.ModTool.$version.nupkg",
+            "SlavRim.SdkTool.$version.nupkg"
           )
 
           foreach ($name in $expected) {

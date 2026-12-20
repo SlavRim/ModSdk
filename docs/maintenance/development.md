@@ -26,9 +26,20 @@ git submodule update --init --recursive
 ```powershell
 dotnet build ModSDK.slnx
 dotnet test ModSDK.slnx
-dotnet pack src/SlavRim.ModSdk/SlavRim.ModSdk.csproj -c Release -o artifacts/packages
-dotnet pack tools/SlavRim.ModTool/SlavRim.ModTool.csproj -c Release -o artifacts/packages
 ```
+
+To run everything CI checks before a release, use the repository's maintainer tool,
+[`rim-sdk-tool`](../../tools/SlavRim.SdkTool/README.md), published to nuget.org with every
+release. Install it once with `dotnet tool install -g SlavRim.SdkTool` (or run it from
+source with `dotnet run --project tools/SlavRim.SdkTool -- <command>`), then:
+
+```powershell
+rim-sdk-tool pack --release
+```
+
+It builds and tests the solution in Release, packs `SlavRim.ModSdk`, `SlavRim.ModTool` and
+`SlavRim.SdkTool` at the next patch version (`--version` to choose) into `artifacts/packages`, and builds and verifies every game
+version of ExampleMod against them.
 
 Run the tool from source against a mod with `--root`:
 
@@ -40,10 +51,11 @@ dotnet run --project tools/SlavRim.ModTool -- sync --root ExampleMod
 ExampleMod's own included. While changing ExampleMod's workflows, push them before running
 `sync`, or add `sdk-update.ignore` / `build.ignore` (without committing them) to keep the local edits.
 
-Or install the locally packed tool:
+Or use the global `rim-mod-tool`, which `pack` installs from source (see
+[Local SDK development](#local-sdk-development)):
 
 ```powershell
-dotnet tool install -g SlavRim.ModTool --add-source artifacts/packages
+rim-sdk-tool pack
 rim-mod-tool sync --root ExampleMod
 ```
 
@@ -104,40 +116,37 @@ an update without such a ref (a squash merge) is never replaced.
 
 ## Local SDK development
 
-`ExampleMod` restores `SlavRim.ModSdk` and `SlavRim.ModTool` from nuget.org by default.
-To build it against the SDK and tool from source, copy the example local feed config
-and pack the packages into it:
+To test the SDK and tool from source in ExampleMod, or any other mod on this machine:
 
 ```powershell
-Copy-Item NuGet.config.example NuGet.config
-$env:NUGET_PACKAGES = "$PWD/artifacts/nuget-packages"
-Remove-Item -Recurse -Force artifacts/nuget-packages/slavrim.* -ErrorAction Ignore
-dotnet pack src/SlavRim.ModSdk/SlavRim.ModSdk.csproj -c Release -o artifacts/local-packages
-dotnet pack tools/SlavRim.ModTool/SlavRim.ModTool.csproj -c Release -o artifacts/local-packages
-dotnet build ExampleMod/src/ExampleMod.csproj
+rim-sdk-tool pack                   # latest vX.Y.Z tag's version, into ~/nuget-local
+rim-sdk-tool pack --no-tool         # without installing the global rim-mod-tool
+rim-sdk-tool pack --version 0.4.7   # an unpublished version
+rim-sdk-tool pack --reset           # back to the published packages
 ```
 
-The local packages have the same version as the published ones (from `Version.props`),
-which matters in two ways:
+`pack` creates `~/nuget-local` and registers it as a user-level NuGet source if needed,
+packs both packages into it, replaces that version in the global packages folder with
+the new builds, and installs the packed tool as the global `rim-mod-tool` (unless
+`--no-tool`). Mods pinned to that version use the local builds with no `NuGet.config`
+or environment changes, until `--reset`, which also puts back the published global tool.
+Rerun it after every change.
 
-- `NuGet.config.example` maps `SlavRim.*` to the local feed only, so nuget.org can never
-  supply them.
-- NuGet always prefers a package already in its global packages folder, even one
-  restored from nuget.org earlier. The separate `NUGET_PACKAGES` folder avoids that, and
-  clearing `slavrim.*` from it before each pack makes the next build use the new package.
+The local packages have the same version as the published ones, which is why the global
+packages folder matters: NuGet always prefers a package already there, even one restored
+from nuget.org earlier, to any feed. `pack` replaces that copy by restoring from the local
+feed only, so nuget.org never gets the chance to supply its own.
 
-Delete `NuGet.config` and unset `NUGET_PACKAGES` to return to restoring from nuget.org.
-
-CI uses the same local feed by copying `NuGet.config.example` after downloading the
-freshly packed `sdk-packages` artifact.
+`NuGet.config.example` is the per-repository alternative that CI uses: copied to
+`NuGet.config`, it takes `SlavRim.*` only from `artifacts/local-packages`.
 
 ## CI
 
-The root workflow builds, tests, and packs the SDK and tool. Its ExampleMod compatibility job
+The root workflow builds, tests, and packs the SDK and both tools. Its ExampleMod compatibility job
 then checks out the submodule revision pinned by this repository, rewrites ExampleMod's pins
 to the packed version (`update --package-version`, workspace only), restores the packages
 from a local feed, checks generated files with `sync --check`, builds and verifies every
 supported game version, and assembles `ExampleMod.zip` as a build artifact. A release needs
 this job to pass, but not ExampleMod's committed pins to match.
 
-To cut a release, see [Releasing](release.md).
+To cut a release, run `rim-sdk-tool publish patch`; see [Releasing](release.md).
