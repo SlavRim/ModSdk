@@ -19,7 +19,7 @@ public static class SyncCommand
     };
 
     public static Command Create() =>
-        new Command("sync", "Regenerate the files derived from versions.json, the project and the README: Generated/*.g.props, LoadFolders.xml, About.xml supportedVersions, packageId and description, solution configurations, and the README version table. " +
+        new Command("sync", "Regenerate the files derived from versions.json, the project and the README: Generated/*.g.props, LoadFolders.xml, About.xml supportedVersions, packageId, url (from the git upstream remote, or origin) and description, solution configurations, and the README version table. " +
                             $"The {WorkflowSync.WorkflowsDir} {string.Join(" and ", WorkflowSync.Workflows)} a mod has are also replaced with ExampleMod's latest, except one with an ignore file in the mod's root ({string.Join(", ", WorkflowSync.Workflows.Select(WorkflowSync.IgnoreFileName))}); not with --check.")
             .With(Check)
             .With(Force)
@@ -69,7 +69,7 @@ public static class SyncCommand
         if (File.Exists(aboutPath))
         {
             var description = DescriptionFromReadme(readme);
-            writer.Write(aboutPath, AboutUpdater.Update(File.ReadAllText(aboutPath), table, ResolvePackageId(repo), description));
+            writer.Write(aboutPath, AboutUpdater.Update(File.ReadAllText(aboutPath), table, ResolvePackageId(repo), description, GitRemote.UpstreamUrl(repo.Root)));
         }
 
         if (repo.SolutionFile is not null)

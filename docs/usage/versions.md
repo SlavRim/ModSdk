@@ -16,8 +16,9 @@ Add a version with `rim-mod-tool add-version` (see the [command reference](cli.m
 - `Generated/VersionSelection.g.props`
 - the solution's configurations (for example `ExampleMod.slnx`)
 - `Assets/LoadFolders.xml`
-- `Assets/About/About.xml` `supportedVersions` and `packageId` (and `description` from
-  the README's [DESCRIPTION section](workshop-description.md))
+- `Assets/About/About.xml` `supportedVersions`, `packageId`, `url` (the web URL of the
+  git remote the current branch tracks, or `origin`; left alone when there is none), and
+  `description` (from the README's [DESCRIPTION section](workshop-description.md))
 - the version table in the mod README
 
 Optional inputs are updated only when present: `README.md` (when it contains the

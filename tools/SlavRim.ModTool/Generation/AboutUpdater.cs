@@ -9,9 +9,10 @@ public static partial class AboutUpdater
 {
     /// <summary>
     /// Sets supportedVersions from versions.json, packageId from the project's PackageId when
-    /// <paramref name="packageId"/> is given, and the description when <paramref name="description"/> is given.
+    /// <paramref name="packageId"/> is given, the description when <paramref name="description"/> is given,
+    /// and url when <paramref name="url"/> is given.
     /// </summary>
-    public static string Update(string current, VersionTable table, string? packageId = null, string? description = null)
+    public static string Update(string current, VersionTable table, string? packageId = null, string? description = null, string? url = null)
     {
         var document = XDocument.Parse(current);
         var root = document.Root
@@ -37,6 +38,11 @@ public static partial class AboutUpdater
                     root.AddFirst(element);
                 }
             }
+        }
+
+        if (url is not null)
+        {
+            SetUrl(root, url);
         }
 
         var supported = new XElement(
@@ -67,6 +73,28 @@ public static partial class AboutUpdater
         }
 
         return XmlIo.Save(document);
+    }
+
+    /// <summary>Placed after packageId (or author, or name) when About.xml has no url yet.</summary>
+    private static void SetUrl(XElement root, string url)
+    {
+        var existing = root.Element("url");
+        if (existing is not null)
+        {
+            existing.Value = url;
+            return;
+        }
+
+        var element = new XElement("url", url);
+        var anchor = root.Element("packageId") ?? root.Element("author") ?? root.Element("name");
+        if (anchor is not null)
+        {
+            anchor.AddAfterSelf(element);
+        }
+        else
+        {
+            root.AddFirst(element);
+        }
     }
 
     /// <summary>Rich-text tags are kept readable in a CDATA section instead of being escaped.</summary>

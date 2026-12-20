@@ -228,7 +228,7 @@ Do the migration on a branch:
 - `Generated/Versions.g.props`
 - `Generated/VersionSelection.g.props`
 - `Assets/LoadFolders.xml`
-- `Assets/About/About.xml` `supportedVersions`
+- `Assets/About/About.xml` `supportedVersions`, and `url` from the git upstream remote (or `origin`)
 - `Assets/About/About.xml` `description`, only when the README has DESCRIPTION markers
   (see [Workshop description from the README](workshop-description.md))
 - solution configurations

@@ -1,6 +1,7 @@
 using System.Xml.Linq;
 using SlavRim.ModTool.Commands;
 using SlavRim.ModTool.Generation;
+using SlavRim.ModTool.Infrastructure;
 using SlavRim.ModTool.Models;
 
 namespace SlavRim.ModTool.Tests;
@@ -197,6 +198,49 @@ public class GenerationTests
 
         var unchanged = XDocument.Parse(AboutUpdater.Update(about, mod.Table)).Root!;
         Assert.Equal("Old.Id", unchanged.Element("packageId")!.Value);
+    }
+
+    [Fact]
+    public void About_UrlIsSetOrInsertedAfterPackageId()
+    {
+        using var mod = new TestMod("1.7");
+
+        var inserted = XDocument.Parse(AboutUpdater.Update("<ModMetaData><name>Test</name><author>Me</author><packageId>Me.Test</packageId></ModMetaData>", mod.Table, url: "https://github.com/Me/Test")).Root!;
+        Assert.Equal(["name", "author", "packageId", "url", "supportedVersions"], inserted.Elements().Select(element => element.Name.LocalName));
+        Assert.Equal("https://github.com/Me/Test", inserted.Element("url")!.Value);
+
+        const string about = "<ModMetaData><name>Test</name><url>https://old.example</url></ModMetaData>";
+        Assert.Equal("https://github.com/Me/Test", XDocument.Parse(AboutUpdater.Update(about, mod.Table, url: "https://github.com/Me/Test")).Root!.Element("url")!.Value);
+        Assert.Equal("https://old.example", XDocument.Parse(AboutUpdater.Update(about, mod.Table)).Root!.Element("url")!.Value);
+    }
+
+    [Theory]
+    [InlineData("https://github.com/Me/Test", "https://github.com/Me/Test")]
+    [InlineData("https://github.com/Me/Test.git", "https://github.com/Me/Test")]
+    [InlineData("https://user:token@github.com/Me/Test.git/", "https://github.com/Me/Test")]
+    [InlineData("git@github.com:Me/Test.git", "https://github.com/Me/Test")]
+    [InlineData("ssh://git@github.com:22/Me/Test.git", "https://github.com/Me/Test")]
+    [InlineData("http://git.local:8080/Me/Test", "http://git.local:8080/Me/Test")]
+    [InlineData("/home/me/repos/Test", null)]
+    [InlineData("C:/repos/Test", null)]
+    [InlineData("file:///repos/Test", null)]
+    public void GitRemote_BecomesAWebUrl(string remote, string? expected) =>
+        Assert.Equal(expected, GitRemote.ToWebUrl(remote));
+
+    [Fact]
+    public void GitRemote_UsesTheBranchUpstreamOrOrigin()
+    {
+        using var mod = new TestMod("1.7");
+        Assert.Null(GitRemote.UpstreamUrl(mod.Root));
+
+        void Git(params string[] arguments) => Assert.Equal(0, ProcessRunner.Capture("git", arguments, mod.Root).ExitCode);
+        Git("init", "--quiet", "--initial-branch=main");
+        Git("remote", "add", "origin", "git@github.com:Me/Origin.git");
+        Git("remote", "add", "fork", "https://github.com/Me/Fork.git");
+        Assert.Equal("https://github.com/Me/Origin", GitRemote.UpstreamUrl(mod.Root));
+
+        Git("config", "branch.main.remote", "fork");
+        Assert.Equal("https://github.com/Me/Fork", GitRemote.UpstreamUrl(mod.Root));
     }
 
     [Theory]
