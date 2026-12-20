@@ -25,7 +25,7 @@ package [--build] [--artifacts PATH] [--output FILE] [--allow-missing] [--allow-
 publish [--change-note TEXT | --change-note-file FILE] [--create] [--sync-metadata]
         [--sync-preview] [--visibility Public|FriendsOnly|Private|Unlisted] [--no-build] [--no-verify] [--dry-run]
         [--force] [--allow-experimental] [--dotnet PATH]
-version X.Y.Z|major|minor|patch [--remote NAME] [--no-push] [--yes|-y]
+version X.Y.Z|major|minor|patch [--remote NAME] [--no-push] [--yes|-y] [--no-verify] [--allow-experimental] [--dotnet PATH]
 ```
 
 Defaults: `build` and `dev` use Debug, `verify` uses Release. `verify` builds exactly
@@ -45,7 +45,12 @@ not fail `verify` or `publish`.
 above the latest `vX.Y.Z` tag, tags the current commit and pushes the tag. `major`,
 `minor` and `patch` add one to that part of the latest tag (`1.4.7` becomes `2.0.0`,
 `1.5.0` or `1.4.8`; without tags they start from `0.0.0`). The remote is the one the
-current branch tracks, else `origin`. Nothing is tagged until its questions are answered:
+current branch tracks, else `origin`. Before tagging it verifies the mod as `publish` does:
+the generated files must be in sync (`sync --check`) and every game version must build in
+Release with NuGet references and pass `verify` (`--allow-experimental` lets experimental
+versions fail). If verification fails nothing is tagged; `--no-verify` skips it. When
+pushing, it first checks that the remote accepts the tag, so a missing permission fails
+before the build. Nothing is tagged until its questions are answered:
 after warning about uncommitted changes, if no branch of the remote has the commit it
 offers to push the current branch first (to the branch it tracks there, else the same
 name). Declining that, or uncommitted changes alone, asks whether to push the tag anyway.

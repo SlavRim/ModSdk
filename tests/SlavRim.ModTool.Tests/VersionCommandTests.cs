@@ -210,6 +210,47 @@ public class VersionCommandTests
     }
 
     [Fact]
+    public void Run_VerifiesBeforeTagging()
+    {
+        using var repo = new GitRepo();
+        repo.Commit();
+        repo.Git("push", "--quiet", "origin", "HEAD:refs/heads/main");
+
+        var tagsWhenVerified = (string?)null;
+        Assert.Equal(0, VersionCommand.Run(repo.Layout, "1.0.0", confirm: _ => true, verify: () => tagsWhenVerified = repo.Git("tag", "--list")));
+
+        Assert.Equal("", tagsWhenVerified);
+        Assert.Contains("refs/tags/v1.0.0", repo.Git("ls-remote", "--tags", "origin"));
+    }
+
+    [Fact]
+    public void Run_FailedVerification_TagsAndPushesNothing()
+    {
+        using var repo = new GitRepo();
+        repo.Commit();
+
+        var error = Assert.Throws<ToolException>(() => VersionCommand.Run(
+            repo.Layout,
+            "1.0.0",
+            confirm: _ => throw new Xunit.Sdk.XunitException("Asked after a failed verification."),
+            verify: () => throw new ToolException("Verification failed, so nothing was tagged.")));
+
+        Assert.Contains("nothing was tagged", error.Message);
+        Assert.Equal("", repo.Git("tag", "--list"));
+        Assert.Equal("", repo.Git("ls-remote", "origin"));
+    }
+
+    [Fact]
+    public void Run_BadVersion_DoesNotVerify()
+    {
+        using var repo = new GitRepo();
+        repo.Commit();
+
+        Assert.Throws<ToolException>(() => VersionCommand.Run(
+            repo.Layout, "1.0", verify: () => throw new Xunit.Sdk.XunitException("Verified a bad version.")));
+    }
+
+    [Fact]
     public void Run_RejectsBadVersionsAndUnknownRemotes()
     {
         using var repo = new GitRepo();
