@@ -49,6 +49,14 @@ RimWorld's Workshop browser filters on). It keeps:
 - the preview image, unless `--sync-preview` is passed;
 - the visibility, unless `--visibility Public|FriendsOnly|Private|Unlisted` is passed.
 
+To release and publish in one step, tag with `version --publish`. It verifies (building
+at the new version), tags and pushes, then uploads that verified build with the same
+options. The working tree must be clean:
+
+```powershell
+rim-mod-tool version patch --publish --change-note "Fix a crash when loading saves"
+```
+
 ## Description
 
 The Workshop description is `About.xml`'s `<description>`, uploaded as written. To write

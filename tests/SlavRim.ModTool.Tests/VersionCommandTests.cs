@@ -217,7 +217,7 @@ public class VersionCommandTests
         repo.Git("push", "--quiet", "origin", "HEAD:refs/heads/main");
 
         var tagsWhenVerified = (string?)null;
-        Assert.Equal(0, VersionCommand.Run(repo.Layout, "1.0.0", confirm: _ => true, verify: () => tagsWhenVerified = repo.Git("tag", "--list")));
+        Assert.Equal(0, VersionCommand.Run(repo.Layout, "1.0.0", confirm: _ => true, verify: _ => tagsWhenVerified = repo.Git("tag", "--list")));
 
         Assert.Equal("", tagsWhenVerified);
         Assert.Contains("refs/tags/v1.0.0", repo.Git("ls-remote", "--tags", "origin"));
@@ -233,7 +233,7 @@ public class VersionCommandTests
             repo.Layout,
             "1.0.0",
             confirm: _ => throw new Xunit.Sdk.XunitException("Asked after a failed verification."),
-            verify: () => throw new ToolException("Verification failed, so nothing was tagged.")));
+            verify: _ => throw new ToolException("Verification failed, so nothing was tagged.")));
 
         Assert.Contains("nothing was tagged", error.Message);
         Assert.Equal("", repo.Git("tag", "--list"));
@@ -247,7 +247,88 @@ public class VersionCommandTests
         repo.Commit();
 
         Assert.Throws<ToolException>(() => VersionCommand.Run(
-            repo.Layout, "1.0", verify: () => throw new Xunit.Sdk.XunitException("Verified a bad version.")));
+            repo.Layout, "1.0", verify: _ => throw new Xunit.Sdk.XunitException("Verified a bad version.")));
+    }
+
+    [Fact]
+    public void Run_Publish_RunsAfterTheTagIsPushed()
+    {
+        using var repo = new GitRepo();
+        repo.Commit();
+        repo.Git("push", "--quiet", "origin", "HEAD:refs/heads/main");
+
+        var remoteTagsWhenPublished = (string?)null;
+        Assert.Equal(0, VersionCommand.Run(repo.Layout, "1.0.0", confirm: _ => true, verify: _ => { }, publish: () =>
+        {
+            remoteTagsWhenPublished = repo.Git("ls-remote", "--tags", "origin");
+            return 0;
+        }));
+
+        Assert.Contains("refs/tags/v1.0.0", remoteTagsWhenPublished);
+    }
+
+    [Fact]
+    public void Run_Publish_NotRunWhenTaggingIsCancelled()
+    {
+        using var repo = new GitRepo();
+        repo.Commit();
+
+        // The remote has the commit on no branch: declining to push it, and then the tag, cancels.
+        Assert.Equal(1, VersionCommand.Run(repo.Layout, "1.0.0", confirm: _ => false,
+            publish: () => throw new Xunit.Sdk.XunitException("Published without a tag.")));
+    }
+
+    [Fact]
+    public void Run_Publish_FailureSaysTheTagIsPushed()
+    {
+        using var repo = new GitRepo();
+        repo.Commit();
+        repo.Git("push", "--quiet", "origin", "HEAD:refs/heads/main");
+
+        var error = Assert.Throws<ToolException>(() => VersionCommand.Run(repo.Layout, "1.0.0", confirm: _ => true,
+            publish: () => throw new ToolException("Steam is not running.")));
+
+        Assert.Contains("v1.0.0 is tagged and pushed", error.Message);
+        Assert.Contains("Steam is not running.", error.Message);
+        Assert.Contains("refs/tags/v1.0.0", repo.Git("ls-remote", "--tags", "origin"));
+    }
+
+    [Fact]
+    public void Run_VerifiesAtTheResolvedVersion()
+    {
+        using var repo = new GitRepo();
+        repo.Commit();
+        repo.Git("tag", "v1.4.7");
+
+        System.Version? verified = null;
+        Assert.Equal(0, VersionCommand.Run(repo.Layout, "minor", push: false, verify: version => verified = version));
+        Assert.Equal("1.5.0", verified?.ToString());
+    }
+
+    [Fact]
+    public void Run_Publish_RefusesUncommittedChanges()
+    {
+        using var repo = new GitRepo();
+        repo.Commit();
+        repo.Git("push", "--quiet", "origin", "HEAD:refs/heads/main");
+        repo.Write("change.txt", "uncommitted");
+
+        var error = Assert.Throws<ToolException>(() => VersionCommand.Run(repo.Layout, "1.0.0", confirm: _ => true,
+            verify: _ => throw new Xunit.Sdk.XunitException("Verified a dirty tree."), publish: () => 0));
+
+        Assert.Contains("uncommitted changes", error.Message);
+        Assert.Equal("", repo.Git("tag", "--list"));
+    }
+
+    [Fact]
+    public void Run_Publish_RejectsNoPush()
+    {
+        using var repo = new GitRepo();
+        repo.Commit();
+
+        var error = Assert.Throws<ToolException>(() => VersionCommand.Run(repo.Layout, "1.0.0", push: false, publish: () => 0));
+        Assert.Contains("--no-push", error.Message);
+        Assert.Equal("", repo.Git("tag", "--list"));
     }
 
     [Fact]

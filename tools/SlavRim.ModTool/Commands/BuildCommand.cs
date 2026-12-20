@@ -48,7 +48,8 @@ public enum ReferenceSource
 }
 
 /// <param name="GameDir">Overrides the GameDir from LocalPaths.props, so the build deploys to and compiles against this install.</param>
-public sealed record BuildSettings(BuildConfiguration Configuration, bool Deploy, ReferenceSource Refs, string? GameDir = null);
+/// <param name="ModVersion">Overrides the mod version the SDK reads from git tags (-p:ModVersion).</param>
+public sealed record BuildSettings(BuildConfiguration Configuration, bool Deploy, ReferenceSource Refs, string? GameDir = null, string? ModVersion = null);
 
 public static class BuildService
 {
@@ -79,6 +80,11 @@ public static class BuildService
         if (settings.GameDir is not null)
         {
             arguments.Add($"-p:GameDir={SteamLocator.EnsureTrailingSlash(settings.GameDir)}");
+        }
+
+        if (settings.ModVersion is not null)
+        {
+            arguments.Add($"-p:ModVersion={settings.ModVersion}");
         }
 
         Console.WriteLine($"Building {configuration}...");

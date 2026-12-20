@@ -65,17 +65,62 @@ public static class PublishCommand
     public static Command Create() =>
         new Command("publish", "Build every game version in release, verify the result (unless --no-verify), and upload it to the mod's Steam Workshop item. Needs the Steam client running and logged in to an account that owns RimWorld.")
             .With(ChangeNote, ChangeNoteFile, CreateItem, SyncMetadata, SyncPreview, Visibility, NoBuild, NoVerify, DryRun, Force, CommonOptions.AllowExperimental, CommonOptions.Dotnet)
-            .WithAction(Run);
+            .WithAction(result =>
+            {
+                var request = ReadRequest(result) with
+                {
+                    Build = !result.GetValue(NoBuild),
+                    Verify = !result.GetValue(NoVerify),
+                    DryRun = result.GetValue(DryRun),
+                    Force = result.GetValue(Force),
+                };
+                return Run(Prepare(CommonOptions.Repo(result), CommonOptions.DotnetPath(result), request));
+            });
 
-    private static int Run(ParseResult result)
+    /// <summary>The options that say what to upload and how, shared with <c>version --publish</c>.</summary>
+    internal static readonly Option[] WorkshopOptions = [ChangeNote, ChangeNoteFile, CreateItem, SyncMetadata, SyncPreview, Visibility];
+
+    /// <summary>What to publish and how.</summary>
+    public sealed record Request(
+        string ChangeNote = "",
+        bool Create = false,
+        bool SyncMetadata = false,
+        bool SyncPreview = false,
+        WorkshopVisibility? Visibility = null,
+        bool Build = true,
+        bool Verify = true,
+        bool DryRun = false,
+        bool Force = false,
+        bool AllowExperimental = false);
+
+    /// <summary>A publish whose inputs have been checked: ready to build, verify, and upload.</summary>
+    public sealed record Prepared(
+        RepoLayout Repo,
+        string Dotnet,
+        Request Request,
+        ModProperties Properties,
+        AboutMetadata About,
+        string Description,
+        string? Preview,
+        ulong? PublishedFileId);
+
+    /// <summary>Reads the <see cref="WorkshopOptions"/> and --allow-experimental; the build options keep their defaults.</summary>
+    internal static Request ReadRequest(ParseResult result) => new(
+        ReadChangeNote(result),
+        Create: result.GetValue(CreateItem),
+        SyncMetadata: result.GetValue(SyncMetadata),
+        SyncPreview: result.GetValue(SyncPreview),
+        Visibility: result.GetValue(Visibility),
+        AllowExperimental: result.GetValue(CommonOptions.AllowExperimental));
+
+    /// <summary>
+    /// Checks everything that can be checked without building or contacting Steam: generated files in sync,
+    /// About.xml metadata within the Workshop's limits, and a Workshop item to update (or --create). Changes nothing.
+    /// </summary>
+    public static Prepared Prepare(RepoLayout repo, string dotnet, Request request)
     {
-        var repo = CommonOptions.Repo(result);
         var table = VersionTableStore.Load(repo.VersionsFile);
         table.Validate();
-
-        var dotnet = CommonOptions.DotnetPath(result);
-        var dryRun = result.GetValue(DryRun);
-        var allowExperimental = result.GetValue(CommonOptions.AllowExperimental);
 
         if (SyncCommand.Run(repo, check: true) != 0)
         {
@@ -86,29 +131,37 @@ public static class PublishCommand
         var about = AboutMetadata.Load(Path.Combine(properties.AboutDir, "About.xml"));
         var description = WorkshopDescription(repo, about);
         var preview = SteamWorkshop.FindPreview(properties.AboutDir);
-        var changeNote = ReadChangeNote(result);
         var publishedFileId = PublishedFileIdFile.Read(properties.AboutDir);
-        var create = result.GetValue(CreateItem);
-        var syncPreview = (create || result.GetValue(SyncPreview)) && preview is not null;
+        var syncPreview = (request.Create || request.SyncPreview) && preview is not null;
 
         ValidateMetadata(about, description, syncPreview ? preview : null);
 
-        if (publishedFileId is null && !create)
+        if (publishedFileId is null && !request.Create)
         {
             throw new ToolException(
                 $"{Path.Combine(properties.AboutDir, PublishedFileIdFile.FileName)} does not exist. " +
                 "Pass --create to create a new Workshop item, or add the id of the existing item to that file.");
         }
 
-        if (publishedFileId is not null && create)
+        if (publishedFileId is not null && request.Create)
         {
             throw new ToolException($"The mod is already published as Workshop item {publishedFileId}; drop --create to update it.");
         }
 
-        var build = !result.GetValue(NoBuild);
-        if (result.GetValue(NoVerify))
+        return new Prepared(repo, dotnet, request, properties, about, description, syncPreview ? preview : null, publishedFileId);
+    }
+
+    /// <summary>Builds, verifies, stages, and uploads a prepared publish.</summary>
+    public static int Run(Prepared prepared)
+    {
+        var (repo, dotnet, request, properties, about, description, preview, publishedFileId) = prepared;
+        var table = VersionTableStore.Load(repo.VersionsFile);
+        var dryRun = request.DryRun;
+        var allowExperimental = request.AllowExperimental;
+
+        if (!request.Verify)
         {
-            if (build)
+            if (request.Build)
             {
                 BuildForPublish(repo, dotnet, table, allowExperimental);
             }
@@ -117,7 +170,7 @@ public static class PublishCommand
         }
         else
         {
-            var verifyOptions = new ModVerifier.Options(BuildService.Distribution, Build: build, AllowExperimental: allowExperimental);
+            var verifyOptions = new ModVerifier.Options(BuildService.Distribution, Build: request.Build, AllowExperimental: allowExperimental);
             if (!ModVerifier.Verify(repo, dotnet, table.Versions, verifyOptions))
             {
                 throw new ToolException("Verification failed; nothing was published.");
@@ -129,7 +182,7 @@ public static class PublishCommand
         try
         {
             var staged = ModStager.Stage(properties, table, properties.ModOutputDir, stage, version => allowExperimental && version.Experimental);
-            var modVersion = CheckReleaseVersion(staged.ModVersions, result.GetValue(Force));
+            var modVersion = CheckReleaseVersion(staged.ModVersions, request.Force);
             Console.WriteLine();
             Console.WriteLine($"Staged {properties.ModName} {modVersion} ({string.Join(", ", staged.Included)}) for upload.");
 
@@ -151,17 +204,17 @@ public static class PublishCommand
                 }
             }
 
-            var isNew = create;
-            var syncMetadata = isNew || result.GetValue(SyncMetadata);
+            var isNew = request.Create;
+            var syncMetadata = isNew || request.SyncMetadata;
             var update = new WorkshopUpdate(
                 publishedFileId.Value,
                 stage,
-                syncPreview ? Path.Combine(stage, "About", Path.GetFileName(preview)!) : null,
+                preview is not null ? Path.Combine(stage, "About", Path.GetFileName(preview)) : null,
                 Tags(about, table),
-                changeNote,
+                request.ChangeNote,
                 syncMetadata ? about.Name : null,
                 syncMetadata ? description : null,
-                result.GetValue(Visibility) ?? (isNew ? WorkshopVisibility.Private : null));
+                request.Visibility ?? (isNew ? WorkshopVisibility.Private : null));
 
             var outcome = client.SubmitUpdate(update, new Progress());
             needsAgreement |= outcome.NeedsLegalAgreement;

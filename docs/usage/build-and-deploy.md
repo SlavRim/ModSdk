@@ -32,7 +32,9 @@ rim-mod-tool version 1.2.0   # or: rim-mod-tool version patch|minor|major
 It refuses a version that is not above the latest `vX.Y.Z` tag (the remote's tags
 included), and `patch`, `minor` or `major` bump that tag. Before tagging it runs the
 same checks as `publish` (generated files in sync, every version built in Release and
-verified) and tags nothing if they fail; `--no-verify` skips them. If the working tree has
+verified) and tags nothing if they fail; `--no-verify` skips them. Add `--publish` to upload
+the tagged build to the Steam Workshop right after the tag is pushed (see
+[Publishing](publishing.md)). If the working tree has
 uncommitted changes it warns; if the commit is not on any branch of the remote yet, it
 offers to push the current branch first. Either way it asks before tagging (`--yes`
 answers yes). The equivalent by hand:

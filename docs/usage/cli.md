@@ -26,6 +26,7 @@ publish [--change-note TEXT | --change-note-file FILE] [--create] [--sync-metada
         [--sync-preview] [--visibility Public|FriendsOnly|Private|Unlisted] [--no-build] [--no-verify] [--dry-run]
         [--force] [--allow-experimental] [--dotnet PATH]
 version X.Y.Z|major|minor|patch [--remote NAME] [--no-push] [--yes|-y] [--no-verify] [--allow-experimental] [--dotnet PATH]
+        [--publish [--change-note TEXT|--change-note-file FILE] [--create] [--sync-metadata] [--sync-preview] [--visibility ...]]
 ```
 
 Defaults: `build` and `dev` use Debug, `verify` uses Release. `verify` builds exactly
@@ -56,6 +57,16 @@ offers to push the current branch first (to the branch it tracks there, else the
 name). Declining that, or uncommitted changes alone, asks whether to push the tag anyway.
 `--yes` answers yes to every question; without a terminal it refuses unless given. If the push fails the tag is deleted again, so the
 command can be rerun. `--no-push` only creates the tag locally.
+
+`version` verifies with `-p:ModVersion=X.Y.Z`, so the build it checks already carries the
+release version. `version --publish` uploads that build once the tag is pushed, without
+building or verifying again (with `--no-verify`, it builds the tagged commit first). Since
+that build is of the working tree, `--publish` refuses uncommitted changes. It takes `publish`'s Workshop options (`--change-note`, `--change-note-file`,
+`--create`, `--sync-metadata`, `--sync-preview`, `--visibility`), which are errors without
+`--publish`. Those inputs (generated files, About.xml limits, the Workshop item id or
+`--create`) are checked before anything is tagged. If the upload itself fails, the tag
+stays pushed; fix the problem and run `publish` from the tagged commit. `--publish` cannot
+be combined with `--no-push`.
 
 Unknown options are errors. Set `RIM_MOD_TOOL_DEBUG=1` to print stack traces with errors.
 
