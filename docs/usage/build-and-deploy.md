@@ -26,6 +26,16 @@ nearest `vX.Y.Z` tag in the history of the commit being built:
 To release, tag the commit and push the tag:
 
 ```powershell
+rim-mod-tool version 1.2.0   # or: rim-mod-tool version patch|minor|major
+```
+
+It refuses a version that is not above the latest `vX.Y.Z` tag (the remote's tags
+included), and `patch`, `minor` or `major` bump that tag. If the working tree has
+uncommitted changes it warns; if the commit is not on any branch of the remote yet, it
+offers to push the current branch first. Either way it asks before tagging (`--yes`
+answers yes). The equivalent by hand:
+
+```powershell
 git tag v1.2.0
 git push origin v1.2.0
 ```

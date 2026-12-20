@@ -12,17 +12,21 @@ public static partial class GitRemote
     /// </summary>
     public static string? UpstreamUrl(string repoRoot)
     {
+        var url = Git(repoRoot, "remote", "get-url", UpstreamRemote(repoRoot));
+        return url is null ? null : ToWebUrl(url);
+    }
+
+    /// <summary>
+    /// The name of the remote the current branch tracks, or <c>origin</c> when it tracks none, tracks a
+    /// local branch, or HEAD is detached. The remote is not checked to exist.
+    /// </summary>
+    public static string UpstreamRemote(string repoRoot)
+    {
         var branch = Git(repoRoot, "symbolic-ref", "--quiet", "--short", "HEAD");
         var remote = (branch is null ? null : Git(repoRoot, "config", "--get", $"branch.{branch}.remote")) ?? "origin";
 
         // "." means the branch tracks another local branch.
-        if (remote == ".")
-        {
-            remote = "origin";
-        }
-
-        var url = Git(repoRoot, "remote", "get-url", remote);
-        return url is null ? null : ToWebUrl(url);
+        return remote == "." ? "origin" : remote;
     }
 
     /// <summary>

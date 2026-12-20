@@ -25,6 +25,7 @@ package [--build] [--artifacts PATH] [--output FILE] [--allow-missing] [--allow-
 publish [--change-note TEXT | --change-note-file FILE] [--create] [--sync-metadata]
         [--sync-preview] [--visibility Public|FriendsOnly|Private|Unlisted] [--no-build] [--no-verify] [--dry-run]
         [--force] [--allow-experimental] [--dotnet PATH]
+version X.Y.Z|major|minor|patch [--remote NAME] [--no-push] [--yes|-y]
 ```
 
 Defaults: `build` and `dev` use Debug, `verify` uses Release. `verify` builds exactly
@@ -40,12 +41,23 @@ prints a `WARN` line for keys missing from a language or not present in English,
 duplicate keys, and for languages with no `Keyed` files. These are warnings only; they do
 not fail `verify` or `publish`.
 
+`version` releases a mod version: it fetches the remote's tags, checks that the version is
+above the latest `vX.Y.Z` tag, tags the current commit and pushes the tag. `major`,
+`minor` and `patch` add one to that part of the latest tag (`1.4.7` becomes `2.0.0`,
+`1.5.0` or `1.4.8`; without tags they start from `0.0.0`). The remote is the one the
+current branch tracks, else `origin`. Nothing is tagged until its questions are answered:
+after warning about uncommitted changes, if no branch of the remote has the commit it
+offers to push the current branch first (to the branch it tracks there, else the same
+name). Declining that, or uncommitted changes alone, asks whether to push the tag anyway.
+`--yes` answers yes to every question; without a terminal it refuses unless given. If the push fails the tag is deleted again, so the
+command can be rerun. `--no-push` only creates the tag locally.
+
 Unknown options are errors. Set `RIM_MOD_TOOL_DEBUG=1` to print stack traces with errors.
 
 More detail per topic:
 
 - `sync`, `add-version`: [Version definitions](versions.md)
-- `build`, `package`: [Build output and deployment](build-and-deploy.md)
+- `build`, `package`, `version`: [Build output and deployment](build-and-deploy.md)
 - `publish`: [Publishing to the Steam Workshop](publishing.md)
 - `setup`, `update`: [Getting started](getting-started.md), [Migration](migration.md)
 

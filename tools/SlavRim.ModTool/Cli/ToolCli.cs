@@ -21,6 +21,7 @@ public static class ToolCli
         root.Subcommands.Add(MatrixCommand.Create());
         root.Subcommands.Add(PackageCommand.Create());
         root.Subcommands.Add(PublishCommand.Create());
+        root.Subcommands.Add(VersionCommand.Create());
 
         return root;
     }
