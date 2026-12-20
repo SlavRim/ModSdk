@@ -36,6 +36,10 @@ Run the tool from source against a mod with `--root`:
 dotnet run --project tools/SlavRim.ModTool -- sync --root ExampleMod
 ```
 
+`sync` replaces a mod's `sdk-update.yml` and `build.yml` with the ones on ExampleMod's `main`,
+ExampleMod's own included. While changing ExampleMod's workflows, push them before running
+`sync`, or add `sdk-update.ignore` / `build.ignore` (without committing them) to keep the local edits.
+
 Or install the locally packed tool:
 
 ```powershell

@@ -19,12 +19,24 @@ public static class SyncCommand
     };
 
     public static Command Create() =>
-        new Command("sync", "Regenerate the files derived from versions.json, the project and the README: Generated/*.g.props, LoadFolders.xml, About.xml supportedVersions, packageId and description, solution configurations, and the README version table.")
+        new Command("sync", "Regenerate the files derived from versions.json, the project and the README: Generated/*.g.props, LoadFolders.xml, About.xml supportedVersions, packageId and description, solution configurations, and the README version table. " +
+                            $"The {WorkflowSync.WorkflowsDir} {string.Join(" and ", WorkflowSync.Workflows)} a mod has are also replaced with ExampleMod's latest, except one with an ignore file in the mod's root ({string.Join(", ", WorkflowSync.Workflows.Select(WorkflowSync.IgnoreFileName))}); not with --check.")
             .With(Check)
             .With(Force)
-            .WithAction(result => Run(CommonOptions.Repo(result), result.GetValue(Check), result.GetValue(Force)));
+            .WithAction(result =>
+            {
+                var check = result.GetValue(Check);
+                var downloadWorkflow = check ? null : (Func<string, string>)WorkflowSync.Download;
+                return Run(CommonOptions.Repo(result), check, result.GetValue(Force), downloadWorkflow);
+            });
 
-    public static int Run(RepoLayout repo, bool check, bool force = false)
+    /// <param name="downloadWorkflow">
+    /// Fetches an ExampleMod workflow, by file name, to write over the mod's copy (see
+    /// <see cref="WorkflowSync"/>); null leaves the workflows alone. Never used with <paramref name="check"/>:
+    /// the workflows change upstream independently of the mod, so they must not make <c>sync --check</c>
+    /// fail in CI.
+    /// </param>
+    public static int Run(RepoLayout repo, bool check, bool force = false, Func<string, string>? downloadWorkflow = null)
     {
         var table = VersionTableStore.Load(repo.VersionsFile);
         table.Validate();
@@ -69,6 +81,11 @@ public static class SyncCommand
                     table,
                     repo.ProjectFile,
                     repo.SolutionFile));
+        }
+
+        if (!check && downloadWorkflow is not null)
+        {
+            WorkflowSync.Sync(repo, writer, downloadWorkflow);
         }
 
         if (check)

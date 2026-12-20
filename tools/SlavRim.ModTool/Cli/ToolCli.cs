@@ -11,6 +11,7 @@ public static class ToolCli
         root.Options.Add(CommonOptions.Root);
 
         root.Subcommands.Add(SyncCommand.Create());
+        root.Subcommands.Add(IgnoreCommand.Create());
         root.Subcommands.Add(AddVersionCommand.Create());
         root.Subcommands.Add(UpdateCommand.Create());
         root.Subcommands.Add(SetupCommand.Create());

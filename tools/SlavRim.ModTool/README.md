@@ -35,6 +35,7 @@ command's options. Unknown options are errors.
 
 ```text
 sync            regenerate files derived from versions.json and the project
+ignore          keep ExampleMod workflows (sdk-update, build) from being replaced by sync
 add-version     add a game version to versions.json
 update          pin the latest SlavRim.ModSdk and SlavRim.ModTool
 setup           switch the project to the mod SDK; pin missing SDK/tool versions; detect RimWorld installs; write LocalPaths.props and launch profiles

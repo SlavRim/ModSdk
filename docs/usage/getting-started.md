@@ -117,3 +117,23 @@ through the Actions variable `SDK_UPDATE_CHECK`:
 See [ExampleMod's README](https://github.com/SlavRim/ExampleMod#ci). Set the variable once for an
 organization to cover every mod. Without it, run the workflow by hand to check, and
 `rim-mod-tool update` (then `sync` and `verify`) to update.
+
+`rim-mod-tool sync` keeps the workflows themselves current: it replaces the mod's
+`.github/workflows/sdk-update.yml` and `build.yml` with the latest ones from
+[ExampleMod](https://github.com/SlavRim/ExampleMod/tree/main/.github/workflows). Only the
+workflows a mod already has are updated; a mod never gets one it lacks. So the update PR
+carries workflow changes along with the new pins; for that, the GitHub App needs the
+**Workflows** read/write permission, otherwise the PR leaves the workflows as they are.
+
+To keep a customized workflow, add an empty ignore file named after it to the mod's root:
+`sdk-update.ignore` keeps `sdk-update.yml`, and `build.ignore` keeps `build.yml`. `sync`
+then leaves that workflow alone, locally and in the update job (commit the file).
+`rim-mod-tool ignore sdk-update build` creates them; `ignore -r build` (`--remove`) deletes one
+again. Otherwise do not edit the
+workflows by hand, since `sync` overwrites them. A failed download (offline) is only a
+warning, and `sync --check` ignores the workflows.
+
+An `sdk-update.yml` from before this feature keeps the workflows as they are inside GitHub
+Actions: its update job cannot leave workflow changes out of its PR when the token may not
+push them. Run `rim-mod-tool sync` locally once and commit the new workflows; later updates
+keep them current.

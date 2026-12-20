@@ -57,7 +57,8 @@ than trying to replace the existing one.
 
 - nuget.org Trusted Publishing policy for `SlavRim/ModSdk` and `build.yml`.
 - GitHub Actions secret `NUGET_USER` containing the nuget.org profile name.
-- A GitHub App with Contents and Pull requests read/write, installed on `SlavRim/ModSdk`,
+- A GitHub App with Contents, Pull requests and Workflows read/write (Workflows lets update
+  PRs carry the latest `sdk-update.yml` and `build.yml`), installed on `SlavRim/ModSdk`,
   `SlavRim/ExampleMod`, and every mod that should update automatically (or on all
   repositories); its id in the Actions variable `SDK_BOT_APP_ID` and its private key in the
   secret `SDK_BOT_PRIVATE_KEY`, visible to all of those repositories.
