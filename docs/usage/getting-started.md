@@ -124,6 +124,8 @@ organization to cover every mod. Without it, run the workflow by hand to check, 
 workflows a mod already has are updated; a mod never gets one it lacks. So the update PR
 carries workflow changes along with the new pins; for that, the GitHub App needs the
 **Workflows** read/write permission, otherwise the PR leaves the workflows as they are.
+An update onto an `sdk/<version>` branch keeps that branch's workflows, so changes prepared
+for the release are not undone; the next update syncs them.
 
 To keep a customized workflow, add an empty ignore file named after it to the mod's root:
 `sdk-update.ignore` keeps `sdk-update.yml`, and `build.ignore` keeps `build.yml`. `sync`
