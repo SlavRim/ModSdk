@@ -90,7 +90,8 @@ old mod had.
    | `README.md`, `AGENTS.md` | Replace `README.md` with your mod's. `AGENTS.md` (instructions for AI coding agents) is generic apart from the `ExampleMod` paths in its commands; update them or delete the file |
 
 3. **Remove the example content**: `src/Mod.cs`, `src/Definitions.cs`,
-   `Assets/Languages/`, and `Assets/About/Preview.png`.
+   `Assets/Languages/`, and `Assets/About/Preview.png` (your own preview may be
+   `Preview.png`, `Preview.gif`, or both; see [Publishing](publishing.md)).
    `src/BuildMetadata.cs` reads the build information the SDK writes into the
    assembly (game version, configuration, commit); keep it and change its namespace, or
    delete it.

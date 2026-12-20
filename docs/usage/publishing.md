@@ -17,9 +17,11 @@ RimWorld's in-game uploader does.
   (`1.2.1-dev.3`, `0.0.0-dev`), builds that record no version, and game versions built at
   different versions are refused. `--force` publishes them anyway, with a warning.
 
-`Assets/About/Preview.png` is optional. When present it must be at most 1 MB; it is
-uploaded as the Workshop preview when the item is created, and on later updates only
-with `--sync-preview`. Otherwise the item keeps its current preview.
+The Workshop preview image is optional: `Assets/About/Preview.png`, or
+`Assets/About/Preview.gif` for an animated one. RimWorld shows only `Preview.png` in its
+mod list, so you can keep both; the GIF is then the one uploaded. The uploaded image
+must be at most 1 MB. It is uploaded when the item is created, and on later updates
+only with `--sync-preview`. Otherwise the item keeps its current preview.
 
 ## First publication
 

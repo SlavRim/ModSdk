@@ -5,6 +5,7 @@ using SlavRim.ModTool.Cli;
 using SlavRim.ModTool.Infrastructure;
 using SlavRim.ModTool.Models;
 using SlavRim.ModTool.Verification;
+using SlavRim.ModTool.Workshop;
 
 namespace SlavRim.ModTool.Commands;
 
@@ -154,13 +155,14 @@ public static class ModVerifier
         }
 
         // Optional: RimWorld and the Workshop fall back to a default image.
-        if (File.Exists(Path.Combine(modRoot, "About", "Preview.png")))
+        var previews = SteamWorkshop.PreviewFileNames.Where(name => File.Exists(Path.Combine(modRoot, "About", name))).ToList();
+        if (previews.Count > 0)
         {
-            Report(true, "About/Preview.png exists");
+            Report(true, string.Join(", ", previews.Select(name => $"About/{name}")) + (previews.Count > 1 ? " exist" : " exists"));
         }
         else
         {
-            Info("no About/Preview.png (optional)");
+            Info("no About/Preview.png or About/Preview.gif (optional)");
         }
     }
 

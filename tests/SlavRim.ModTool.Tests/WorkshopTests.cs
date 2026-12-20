@@ -49,6 +49,21 @@ public class WorkshopTests
     }
 
     [Fact]
+    public void Preview_IsOptionalAndPrefersGif()
+    {
+        using var mod = new TestMod("1.7");
+        var about = mod.PathOf("Assets", "About");
+
+        Assert.Null(SteamWorkshop.FindPreview(about));
+
+        mod.Write("Assets/About/Preview.png", "png");
+        Assert.Equal(Path.Combine(about, "Preview.png"), SteamWorkshop.FindPreview(about));
+
+        mod.Write("Assets/About/Preview.gif", "gif");
+        Assert.Equal(Path.Combine(about, "Preview.gif"), SteamWorkshop.FindPreview(about));
+    }
+
+    [Fact]
     public void PublishedFileId_RejectsGarbage()
     {
         using var mod = new TestMod("1.7");

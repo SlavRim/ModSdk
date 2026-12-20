@@ -44,6 +44,14 @@ public static class SteamWorkshop
     public const int MaxDescriptionLength = 8000;
     public const long MaxPreviewBytes = 1024 * 1024;
 
+    /// <summary>Preview image names in About/, in order of preference. RimWorld itself shows only Preview.png in game;
+    /// the Workshop also accepts a GIF, so a Preview.gif next to it is uploaded instead.</summary>
+    public static readonly IReadOnlyList<string> PreviewFileNames = ["Preview.gif", "Preview.png"];
+
+    /// <summary>The preview image to upload from <paramref name="aboutDir"/>, or null when there is none.</summary>
+    public static string? FindPreview(string aboutDir) =>
+        PreviewFileNames.Select(name => Path.Combine(aboutDir, name)).FirstOrDefault(File.Exists);
+
     public static string ItemUrl(ulong id) => $"https://steamcommunity.com/sharedfiles/filedetails/?id={id}";
 
     public const string LegalAgreementUrl = "https://steamcommunity.com/sharedfiles/workshoplegalagreement";

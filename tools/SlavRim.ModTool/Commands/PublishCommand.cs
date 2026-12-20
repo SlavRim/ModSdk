@@ -34,7 +34,7 @@ public static class PublishCommand
 
     private static readonly Option<bool> SyncPreview = new("--sync-preview")
     {
-        Description = "Also replace the item's preview image with About/Preview.png. New items always get it when the file exists.",
+        Description = "Also replace the item's preview image with About/Preview.gif or About/Preview.png. New items always get it when the file exists.",
     };
 
     private static readonly Option<WorkshopVisibility?> Visibility = new("--visibility")
@@ -85,11 +85,11 @@ public static class PublishCommand
         var properties = repo.Properties(dotnet);
         var about = AboutMetadata.Load(Path.Combine(properties.AboutDir, "About.xml"));
         var description = WorkshopDescription(repo, about);
-        var preview = Path.Combine(properties.AboutDir, "Preview.png");
+        var preview = SteamWorkshop.FindPreview(properties.AboutDir);
         var changeNote = ReadChangeNote(result);
         var publishedFileId = PublishedFileIdFile.Read(properties.AboutDir);
         var create = result.GetValue(CreateItem);
-        var syncPreview = (create || result.GetValue(SyncPreview)) && File.Exists(preview);
+        var syncPreview = (create || result.GetValue(SyncPreview)) && preview is not null;
 
         ValidateMetadata(about, description, syncPreview ? preview : null);
 
@@ -156,7 +156,7 @@ public static class PublishCommand
             var update = new WorkshopUpdate(
                 publishedFileId.Value,
                 stage,
-                syncPreview ? Path.Combine(stage, "About", "Preview.png") : null,
+                syncPreview ? Path.Combine(stage, "About", Path.GetFileName(preview)!) : null,
                 Tags(about, table),
                 changeNote,
                 syncMetadata ? about.Name : null,
