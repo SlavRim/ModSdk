@@ -141,7 +141,8 @@ To keep a customized file, add an empty ignore file named after it to the mod's 
 update job (commit the ignore file). `rim-mod-tool ignore workflows agents` creates them
 (`workflows` stands for both workflows; `ignore build` names one); `ignore -r build` (`--remove`) deletes one again. Otherwise do not edit these files by
 hand, since `sync` overwrites them. A failed download (offline) is only a warning, and
-`sync --check` ignores them.
+`sync --check` ignores them. In ExampleMod itself (`ModName` `ExampleMod`), the source of these
+files, `sync` never touches them, so its own changes are not overwritten.
 
 An `sdk-update.yml` from before this feature keeps the workflows as they are inside GitHub
 Actions: its update job cannot leave workflow changes out of its PR when the token may not

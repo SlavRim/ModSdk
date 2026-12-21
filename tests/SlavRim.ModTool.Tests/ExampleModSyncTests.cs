@@ -116,6 +116,30 @@ public class ExampleModSyncTests
     }
 
     [Fact]
+    public void Sync_LeavesExampleModsOwnFilesAlone()
+    {
+        var (mod, repo) = ModWith(ExampleModSync.SdkUpdate, ExampleModSync.Build);
+        using var _ = mod;
+        mod.Write(ExampleModSync.Agents, "# AGENTS.md\n\nlocal\n");
+        File.WriteAllText(
+            mod.PathOf("src", "TestMod.csproj"),
+            "<Project Sdk=\"SlavRim.ModSdk\"><PropertyGroup><ModName>ExampleMod</ModName></PropertyGroup></Project>");
+        repo = RepoLayout.Discover(mod.Root);
+        var downloaded = new List<string>();
+
+        Assert.Equal(0, SyncCommand.Run(repo, check: false, downloadExampleModFile: file =>
+        {
+            downloaded.Add(file);
+            return file == ExampleModSync.Agents ? UpstreamAgents : Upstream(file);
+        }));
+
+        Assert.Empty(downloaded);
+        Assert.Equal(Local(ExampleModSync.SdkUpdate), Read(repo, ExampleModSync.SdkUpdate));
+        Assert.Equal(Local(ExampleModSync.Build), Read(repo, ExampleModSync.Build));
+        Assert.Equal("# AGENTS.md\n\nlocal\n", Read(repo, ExampleModSync.Agents));
+    }
+
+    [Fact]
     public void SyncCheck_IgnoresTheWorkflows()
     {
         var (mod, repo) = ModWith();

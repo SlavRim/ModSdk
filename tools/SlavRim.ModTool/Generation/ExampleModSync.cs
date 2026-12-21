@@ -13,7 +13,8 @@ namespace SlavRim.ModTool.Generation;
 /// <remarks>
 /// A file named after a synced file in the mod's root keeps that file as it is:
 /// <c>sdk-update.ignore</c> for <c>sdk-update.yml</c>, <c>build.ignore</c> for <c>build.yml</c>,
-/// <c>AGENTS.ignore</c> for <c>AGENTS.md</c>.
+/// <c>AGENTS.ignore</c> for <c>AGENTS.md</c>. ExampleMod itself (a mod named <c>ExampleMod</c>) is the
+/// source of these files, so sync leaves them alone there: its local changes are never overwritten.
 /// </remarks>
 public static class ExampleModSync
 {
@@ -76,6 +77,12 @@ public static class ExampleModSync
     /// </summary>
     public static void Sync(RepoLayout repo, GeneratedFileWriter writer, Func<string, string> download)
     {
+        // ExampleMod is where these files come from: syncing would replace its edits with the last pushed ones.
+        if (IsExampleMod(repo))
+        {
+            return;
+        }
+
         var files = Files
             .Where(file => File.Exists(PathIn(repo, file)) && !IsIgnored(repo, file))
             .ToList();
@@ -188,6 +195,10 @@ public static class ExampleModSync
 
     /// <summary>The file, in the mod's root, that keeps a synced file as it is: <c>sdk-update.ignore</c>, <c>build.ignore</c>, <c>AGENTS.ignore</c>.</summary>
     public static string IgnoreFileName(string file) => $"{ShortName(file)}.ignore";
+
+    /// <summary>Whether the mod is ExampleMod itself, the source of the synced files.</summary>
+    internal static bool IsExampleMod(RepoLayout repo) =>
+        string.Equals(repo.StaticProperties().ModName, ExampleModName, StringComparison.Ordinal);
 
     internal static bool IsIgnored(RepoLayout repo, string file) =>
         File.Exists(Path.Combine(repo.Root, IgnoreFileName(file)));
