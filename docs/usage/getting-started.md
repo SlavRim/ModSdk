@@ -127,15 +127,23 @@ carries workflow changes along with the new pins; for that, the GitHub App needs
 An update onto an `sdk/<version>` branch keeps that branch's workflows, so changes prepared
 for the release are not undone; the next update syncs them.
 
-To keep a customized workflow, add an empty ignore file named after it to the mod's root:
-`sdk-update.ignore` keeps `sdk-update.yml`, and `build.ignore` keeps `build.yml`. `sync`
-then leaves that workflow alone, locally and in the update job (commit the file).
-`rim-mod-tool ignore sdk-update build` creates them; `ignore -r build` (`--remove`) deletes one
-again. Otherwise do not edit the
-workflows by hand, since `sync` overwrites them. A failed download (offline) is only a
-warning, and `sync --check` ignores the workflows.
+`sync` likewise replaces the mod's `AGENTS.md` (instructions for AI coding agents) with
+[ExampleMod's](https://github.com/SlavRim/ExampleMod/blob/main/AGENTS.md), with `ExampleMod`
+replaced by the mod's project file, solution, build folder and mod name; lines naming the
+solution are dropped when the mod has none. As with the workflows, a mod without `AGENTS.md`
+does not get one from `sync`: `rim-mod-tool include agents` adds it (and `include workflows`, or
+`include build`, the workflows), after which `sync` keeps it current. `include` leaves a file the mod
+already has as it is, and adds nothing when a download fails.
+
+To keep a customized file, add an empty ignore file named after it to the mod's root:
+`sdk-update.ignore` keeps `sdk-update.yml`, `build.ignore` keeps `build.yml`, and
+`AGENTS.ignore` keeps `AGENTS.md`. `sync` then leaves that file alone, locally and in the
+update job (commit the ignore file). `rim-mod-tool ignore workflows agents` creates them
+(`workflows` stands for both workflows; `ignore build` names one); `ignore -r build` (`--remove`) deletes one again. Otherwise do not edit these files by
+hand, since `sync` overwrites them. A failed download (offline) is only a warning, and
+`sync --check` ignores them.
 
 An `sdk-update.yml` from before this feature keeps the workflows as they are inside GitHub
 Actions: its update job cannot leave workflow changes out of its PR when the token may not
 push them. Run `rim-mod-tool sync` locally once and commit the new workflows; later updates
-keep them current.
+keep them current. `AGENTS.md` is still updated there.

@@ -20,23 +20,22 @@ public static class SyncCommand
 
     public static Command Create() =>
         new Command("sync", "Regenerate the files derived from versions.json, the project and the README: Generated/*.g.props, LoadFolders.xml, About.xml supportedVersions, packageId, url (from the git upstream remote, or origin) and description, solution configurations, and the README version table. " +
-                            $"The {WorkflowSync.WorkflowsDir} {string.Join(" and ", WorkflowSync.Workflows)} a mod has are also replaced with ExampleMod's latest, except one with an ignore file in the mod's root ({string.Join(", ", WorkflowSync.Workflows.Select(WorkflowSync.IgnoreFileName))}); not with --check.")
+                            $"The {ExampleModSync.WorkflowsDir} {string.Join(" and ", ExampleModSync.Workflows)} and the {ExampleModSync.Agents} a mod has are also replaced with ExampleMod's latest ({ExampleModSync.Agents} with the mod's names), except one with an ignore file in the mod's root ({string.Join(", ", ExampleModSync.Files.Select(ExampleModSync.IgnoreFileName))}); not with --check.")
             .With(Check)
             .With(Force)
             .WithAction(result =>
             {
                 var check = result.GetValue(Check);
-                var downloadWorkflow = check ? null : (Func<string, string>)WorkflowSync.Download;
-                return Run(CommonOptions.Repo(result), check, result.GetValue(Force), downloadWorkflow);
+                var download = check ? null : (Func<string, string>)ExampleModSync.Download;
+                return Run(CommonOptions.Repo(result), check, result.GetValue(Force), download);
             });
 
-    /// <param name="downloadWorkflow">
-    /// Fetches an ExampleMod workflow, by file name, to write over the mod's copy (see
-    /// <see cref="WorkflowSync"/>); null leaves the workflows alone. Never used with <paramref name="check"/>:
-    /// the workflows change upstream independently of the mod, so they must not make <c>sync --check</c>
-    /// fail in CI.
+    /// <param name="downloadExampleModFile">
+    /// Fetches an ExampleMod file (a workflow or AGENTS.md), by file name, to write over the mod's copy (see
+    /// <see cref="ExampleModSync"/>); null leaves those files alone. Never used with <paramref name="check"/>:
+    /// they change upstream independently of the mod, so they must not make <c>sync --check</c> fail in CI.
     /// </param>
-    public static int Run(RepoLayout repo, bool check, bool force = false, Func<string, string>? downloadWorkflow = null)
+    public static int Run(RepoLayout repo, bool check, bool force = false, Func<string, string>? downloadExampleModFile = null)
     {
         var table = VersionTableStore.Load(repo.VersionsFile);
         table.Validate();
@@ -83,9 +82,9 @@ public static class SyncCommand
                     repo.SolutionFile));
         }
 
-        if (!check && downloadWorkflow is not null)
+        if (!check && downloadExampleModFile is not null)
         {
-            WorkflowSync.Sync(repo, writer, downloadWorkflow);
+            ExampleModSync.Sync(repo, writer, downloadExampleModFile);
         }
 
         if (check)

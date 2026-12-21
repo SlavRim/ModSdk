@@ -96,7 +96,7 @@ public class SetupTests
     public void BuildMetadataTemplate_MatchesExampleMod()
     {
         // ExampleMod is a submodule: skip when it is not checked out.
-        var example = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "ExampleMod", "src", "BuildMetadata.cs");
+        var example = Path.Combine(SdkRepo.ExampleMod, "src", "BuildMetadata.cs");
         if (!File.Exists(example))
         {
             return;

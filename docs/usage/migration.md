@@ -87,7 +87,7 @@ old mod had.
    | `src/ExampleMod.csproj` | Rename to `src/MyMod.csproj`. Set `<ModName>`, `<RootNamespace>`, and `<PackageId>` (your RimWorld packageId, for example `Author.MyMod`) |
    | `ExampleMod.slnx` | Rename to `MyMod.slnx` and change its `<Project Path="src/ExampleMod.csproj" />` to `src/MyMod.csproj` |
    | `Assets/About/About.xml` | Replaced by yours in step 4. If you keep this one, change `<name>` and `<author>`; `packageId` is set from `<PackageId>` by `sync` |
-   | `README.md`, `AGENTS.md` | Replace `README.md` with your mod's. `AGENTS.md` (instructions for AI coding agents) is generic apart from the `ExampleMod` paths in its commands; update them or delete the file |
+   | `README.md`, `AGENTS.md` | Replace `README.md` with your mod's. `AGENTS.md` (instructions for AI coding agents) is generic: `sync` keeps it current with ExampleMod's, with `ExampleMod` replaced by your project, solution and mod names. Delete it, or keep your own edits with `rim-mod-tool ignore agents` |
 
 3. **Remove the example content**: `src/Mod.cs`, `src/Definitions.cs`,
    `Assets/Languages/`, and `Assets/About/Preview.png` (your own preview may be

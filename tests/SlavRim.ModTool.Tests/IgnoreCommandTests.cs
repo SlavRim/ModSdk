@@ -12,8 +12,23 @@ public class IgnoreCommandTests
     [InlineData("BUILD", "build.yml")]
     [InlineData("build.yml", "build.yml")]
     [InlineData(".github/workflows/sdk-update.yml", "sdk-update.yml")]
+    [InlineData("agents", "AGENTS.md")]
+    [InlineData("AGENTS.md", "AGENTS.md")]
     public void Resolve_AcceptsNamesFileNamesAndPaths(string name, string expected) =>
-        Assert.Equal(expected, IgnoreCommand.Resolve(name));
+        Assert.Equal([expected], ExampleModSync.Resolve(name));
+
+    [Theory]
+    [InlineData("workflows")]
+    [InlineData("Workflows")]
+    [InlineData(".github/workflows/")]
+    public void Resolve_ExpandsTheWorkflowsSet(string name) =>
+        Assert.Equal(ExampleModSync.Workflows, ExampleModSync.Resolve(name));
+
+    [Fact]
+    public void Resolve_MixesSetsAndFilesWithoutRepeats() =>
+        Assert.Equal(
+            [ExampleModSync.Build, ExampleModSync.SdkUpdate, ExampleModSync.Agents],
+            ExampleModSync.Resolve(["build", "workflows", "agents", "BUILD"]));
 
     [Fact]
     public void Ignore_CreatesAndRemovesTheIgnoreFiles()
@@ -21,17 +36,21 @@ public class IgnoreCommandTests
         using var mod = new TestMod("1.6");
         var repo = RepoLayout.Discover(mod.Root);
 
-        Assert.Equal(0, IgnoreCommand.Run(repo, ["sdk-update", "build"]));
-        Assert.True(WorkflowSync.IsIgnored(repo, WorkflowSync.SdkUpdate));
-        Assert.True(WorkflowSync.IsIgnored(repo, WorkflowSync.Build));
+        Assert.Equal(0, IgnoreCommand.Run(repo, ["workflows"]));
+        Assert.True(ExampleModSync.IsIgnored(repo, ExampleModSync.SdkUpdate));
+        Assert.True(ExampleModSync.IsIgnored(repo, ExampleModSync.Build));
         Assert.True(File.Exists(mod.PathOf("sdk-update.ignore")));
+
+        Assert.Equal(0, IgnoreCommand.Run(repo, ["agents"]));
+        Assert.True(ExampleModSync.IsIgnored(repo, ExampleModSync.Agents));
+        Assert.True(File.Exists(mod.PathOf("AGENTS.ignore")));
 
         // Again is fine.
         Assert.Equal(0, IgnoreCommand.Run(repo, ["build"]));
 
         Assert.Equal(0, IgnoreCommand.Run(repo, ["build"], remove: true));
-        Assert.False(WorkflowSync.IsIgnored(repo, WorkflowSync.Build));
-        Assert.True(WorkflowSync.IsIgnored(repo, WorkflowSync.SdkUpdate));
+        Assert.False(ExampleModSync.IsIgnored(repo, ExampleModSync.Build));
+        Assert.True(ExampleModSync.IsIgnored(repo, ExampleModSync.SdkUpdate));
         Assert.Equal(0, IgnoreCommand.Run(repo, ["build"], remove: true));
     }
 
@@ -42,7 +61,7 @@ public class IgnoreCommandTests
         var repo = RepoLayout.Discover(mod.Root);
 
         Assert.Throws<ToolException>(() => IgnoreCommand.Run(repo, ["build", "deploy"]));
-        Assert.False(WorkflowSync.IsIgnored(repo, WorkflowSync.Build));
+        Assert.False(ExampleModSync.IsIgnored(repo, ExampleModSync.Build));
     }
 
     [Fact]
@@ -51,7 +70,7 @@ public class IgnoreCommandTests
         var result = ToolCli.CreateRootCommand().Parse("ignore sdk-update build -r");
 
         Assert.Empty(result.Errors);
-        Assert.Equal(["sdk-update", "build"], result.GetValue<string[]>("workflow")!);
+        Assert.Equal(["sdk-update", "build"], result.GetValue<string[]>("file")!);
         Assert.True(result.GetValue<bool>("--remove"));
         Assert.NotEmpty(ToolCli.CreateRootCommand().Parse("ignore").Errors);
     }
