@@ -41,7 +41,7 @@ public class PackCommandTests
         </configuration>
         """;
 
-    private static IReadOnlyList<PackCommand.NuGetSource> Sources => PackCommand.ReadSources(UserConfig, "/home/me/.nuget/NuGet");
+    private static IReadOnlyList<PackCommand.NuGetSource> Sources => PackCommand.ReadSources(UserConfig, Path.GetFullPath("/home/me/.nuget/NuGet"));
 
     [Fact]
     public void ReadSources_ReadsNamesLocationsAndDisabledState() =>

@@ -154,7 +154,8 @@ public class ExampleModSyncTests
 
         Assert.Equal(0, SyncCommand.Run(repo, check: false, downloadExampleModFile: _ => UpstreamAgents));
 
-        // Without a solution, the lines naming ExampleMod's are dropped.
+        // Without a solution, the lines naming ExampleMod's are dropped. The literal has CRLF where the
+        // source is checked out with CRLF (Windows), so both sides are normalized.
         Assert.Equal("""
             # AGENTS.md
 
@@ -166,7 +167,7 @@ public class ExampleModSyncTests
 
             - `build/TestMod/` — packaged output for TestMod.
 
-            """, Read(repo, ExampleModSync.Agents).Replace("\r\n", "\n"));
+            """.Replace("\r\n", "\n"), Read(repo, ExampleModSync.Agents).Replace("\r\n", "\n"));
     }
 
     [Fact]
