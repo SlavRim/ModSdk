@@ -49,12 +49,31 @@ RimWorld's Workshop browser filters on). It keeps:
 - the preview image, unless `--sync-preview` is passed;
 - the visibility, unless `--visibility Public|FriendsOnly|Private|Unlisted` is passed.
 
-To release and publish in one step, tag with `version --publish`. It verifies (building
-at the new version), tags and pushes, then uploads that verified build with the same
-options. The working tree must be clean:
+To release and publish in one step, tag with `version`. It verifies (building at the new
+version), tags and pushes. Then, once every check has passed and the tag is on the remote,
+it asks whether to publish that version when the mod has a Workshop item
+(`About/PublishedFileId.txt`, or `--create`); a yes uploads the verified build with the same
+options. `--publish` publishes without asking, and checks the Workshop inputs before
+anything is tagged; after a yes they are checked then, so a problem leaves the tag pushed
+and you run `publish` from the tagged commit once it is fixed. The working tree must be
+clean: with uncommitted changes `--publish` refuses to start, and the question is not
+asked. `--yes` does not answer this question, and without a terminal nothing is asked, so
+scripts publish only with `--publish`.
+
+A mod that has never been published has no `PublishedFileId.txt`, so `version` does not ask.
+Publish it once by hand first (`rim-mod-tool publish --create`, which saves the new item's
+id), or pass `--create` to `version` to create the item as part of the release (with
+`--publish`, or answering the question it then asks). Commit the `PublishedFileId.txt` it
+writes; from then on every `version` asks.
 
 ```powershell
 rim-mod-tool version patch --publish --change-note "Fix a crash when loading saves"
+```
+
+The first release of a new mod, creating its Workshop item:
+
+```powershell
+rim-mod-tool version 1.0.0 --publish --create --change-note "First release"
 ```
 
 ## Description

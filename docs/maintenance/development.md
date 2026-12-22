@@ -152,4 +152,35 @@ from a local feed, checks generated files with `sync --check`, builds and verifi
 supported game version, and assembles `ExampleMod.zip` as a build artifact. A release needs
 this job to pass, but not ExampleMod's committed pins to match.
 
-To cut a release, run `rim-sdk-tool publish patch`; see [Releasing](release.md).
+## Publishing a version
+
+Releases are tag-driven, and `rim-sdk-tool publish` creates and pushes the tag after
+validating the release:
+
+```powershell
+rim-sdk-tool publish patch            # or minor, major, or X.Y.Z
+rim-sdk-tool publish minor --dry-run  # everything but the tag
+```
+
+It:
+
+1. fetches the remote's tags and resolves the version: `patch`, `minor` or `major` bumps the
+   latest `vX.Y.Z` tag, and an explicit `X.Y.Z` must be above it;
+2. refuses, before anything slow, when the working tree has uncommitted changes (it
+   validates the working tree but tags `HEAD`) or you cannot push tags to the remote
+   (checked with `git push --dry-run`; it needs write access to the repository);
+3. runs `pack --release` at that version, the same checks CI runs before a release;
+4. tags `HEAD` and pushes the tag, which starts the release workflow that publishes
+   `SlavRim.ModSdk`, `SlavRim.ModTool` and `SlavRim.SdkTool` to nuget.org. If the commit is
+   on no branch of the remote, it offers to push the current branch first; if the tag push
+   is rejected (a protected-tag rule, which a dry run cannot detect), the local tag is
+   deleted again so you can rerun.
+
+`--dry-run` stops before the tag and reports step 2's problems as warnings instead of
+failing. `--remote NAME` picks the remote (default: the branch's remote, then `origin`), and
+`--yes` (`-y`) answers every question with yes. Before the first release that publishes the
+tool, run it from source: `dotnet run --project tools/SlavRim.SdkTool -- publish patch`.
+
+Leave ExampleMod's pins alone; they move after publication (see [ExampleMod](#examplemod)).
+For preparation, what the tag does, and the repository requirements, see
+[Releasing](release.md).

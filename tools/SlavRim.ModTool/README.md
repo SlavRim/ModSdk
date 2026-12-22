@@ -46,7 +46,7 @@ verify          build (and deploy, like build) and check the packaged output
 matrix          print the versions as a GitHub Actions matrix
 package         zip every built version into build/<ModName>.zip
 publish         build, verify (unless --no-verify), and upload to the Steam Workshop
-version         verify, then tag the current commit vX.Y.Z (or bump major/minor/patch) and push the tag; --publish also publishes it
+version         verify, then tag the current commit vX.Y.Z (or bump major/minor/patch) and push the tag; asks whether to publish it (--publish: without asking)
 ```
 
 `rim-mod-tool` looks for the mod root by walking up to `versions.json`, so it can be run

@@ -250,6 +250,68 @@ public class VersionCommandTests
             repo.Layout, "1.0", verify: _ => throw new Xunit.Sdk.XunitException("Verified a bad version.")));
     }
 
+    [Theory]
+    [InlineData(true, true, true, true)]
+    [InlineData(false, true, true, false)] // --no-push
+    [InlineData(true, false, true, false)] // --yes, or no terminal
+    [InlineData(true, true, false, false)] // no Workshop item and no --create
+    public void CanAskToPublish_OnlyWhenPushingInATerminalWithAWorkshopItem(bool push, bool canAsk, bool hasWorkshopItem, bool expected) =>
+        Assert.Equal(expected, VersionCommand.CanAskToPublish(push, canAsk, () => hasWorkshopItem));
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void Run_AsksToPublishAfterTheTagIsPushed(bool answer, bool published)
+    {
+        using var repo = new GitRepo();
+        repo.Commit();
+        repo.Git("push", "--quiet", "origin", "HEAD:refs/heads/main");
+
+        var verified = false;
+        string? remoteTagsWhenAsked = null;
+        string? question = null;
+        var didPublish = false;
+        Assert.Equal(0, VersionCommand.Run(repo.Layout, "1.0.0", confirm: _ => true, verify: _ => verified = true,
+            publish: () => { didPublish = true; return 0; },
+            askToPublish: q =>
+            {
+                Assert.True(verified, "Asked before verification.");
+                remoteTagsWhenAsked = repo.Git("ls-remote", "--tags", "origin");
+                question = q;
+                return answer;
+            }));
+
+        Assert.Contains("refs/tags/v1.0.0", remoteTagsWhenAsked);
+        Assert.Contains("v1.0.0", question);
+        Assert.Equal(published, didPublish);
+    }
+
+    [Fact]
+    public void Run_DoesNotAskToPublishWhenTaggingIsCancelled()
+    {
+        using var repo = new GitRepo();
+        repo.Commit();
+
+        Assert.Equal(1, VersionCommand.Run(repo.Layout, "1.0.0", confirm: _ => false,
+            publish: () => throw new Xunit.Sdk.XunitException("Published without a tag."),
+            askToPublish: _ => throw new Xunit.Sdk.XunitException("Asked without a tag.")));
+    }
+
+    [Fact]
+    public void Run_DoesNotAskToPublishADirtyTree()
+    {
+        using var repo = new GitRepo();
+        repo.Commit();
+        repo.Git("push", "--quiet", "origin", "HEAD:refs/heads/main");
+        repo.Write("change.txt", "uncommitted");
+
+        // Tagging goes on (confirmed), but the working tree's build is not the tag's, so publishing is not offered.
+        Assert.Equal(0, VersionCommand.Run(repo.Layout, "1.0.0", confirm: _ => true,
+            publish: () => throw new Xunit.Sdk.XunitException("Published a dirty tree."),
+            askToPublish: _ => throw new Xunit.Sdk.XunitException("Asked with a dirty tree.")));
+        Assert.Contains("refs/tags/v1.0.0", repo.Git("ls-remote", "--tags", "origin"));
+    }
+
     [Fact]
     public void Run_Publish_RunsAfterTheTagIsPushed()
     {

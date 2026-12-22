@@ -2,6 +2,7 @@ using System.CommandLine;
 using SlavRim.ModTool.Cli;
 using SlavRim.ModTool.Infrastructure;
 using SlavRim.ModTool.Models;
+using SlavRim.ModTool.Workshop;
 
 namespace SlavRim.ModTool.Commands;
 
@@ -46,12 +47,15 @@ public static class VersionCommand
     private static readonly Option<bool> Publish = new("--publish")
     {
         Description = "After the tag is pushed, publish to the Steam Workshop the build that verification made (with --no-verify, " +
-                      "build the tagged commit first). Needs a clean working tree. Takes publish's --change-note, --change-note-file, " +
-                      "--create, --sync-metadata, --sync-preview and --visibility. Its inputs are checked before anything is tagged.",
+                      "build the tagged commit first), without asking. Needs a clean working tree. Takes publish's --change-note, --change-note-file, " +
+                      "--create, --sync-metadata, --sync-preview and --visibility. Its inputs are checked before anything is tagged. " +
+                      "Without it, version asks once the tag is pushed, when the mod has a Workshop item (About/PublishedFileId.txt: " +
+                      "a mod never published needs a first publish --create, or --create here), the working tree is clean, and there " +
+                      "is a terminal; --yes does not answer that question.",
     };
 
     public static Command Create() =>
-        new Command("version", "Verify the mod, then tag the current commit with vX.Y.Z and push the tag (and publish it with --publish). Give the version, or major, minor or patch to bump the latest vX.Y.Z tag.")
+        new Command("version", "Verify the mod, then tag the current commit with vX.Y.Z and push the tag; then publish it to the Steam Workshop (asks, or --publish to publish without asking). Give the version, or major, minor or patch to bump the latest vX.Y.Z tag.")
             .With([Version, Remote, NoPush, Yes, NoVerify, Publish, .. PublishCommand.WorkshopOptions, CommonOptions.AllowExperimental, CommonOptions.Dotnet])
             .WithAction(result =>
             {
@@ -61,8 +65,14 @@ public static class VersionCommand
                 var verify = !result.GetValue(NoVerify);
                 var push = !result.GetValue(NoPush);
 
+                var request = PublishCommand.ReadRequest(result) with { Build = !verify, Verify = false };
+                var forced = result.GetValue(Publish);
+
+                // Verification already built and checked every version at the release version, so that output is
+                // uploaded as it is; without verification the tagged commit is built first.
                 Func<int>? publish = null;
-                if (result.GetValue(Publish))
+                Func<string, bool>? askToPublish = null;
+                if (forced)
                 {
                     if (!push)
                     {
@@ -71,10 +81,15 @@ public static class VersionCommand
                     }
 
                     // Checked before tagging, so a missing Workshop id or bad metadata does not leave a tag behind.
-                    // Verification already built and checked every version at the release version, so that output is
-                    // uploaded as it is; without verification the tagged commit is built first.
-                    var prepared = PublishCommand.Prepare(repo, dotnet, PublishCommand.ReadRequest(result) with { Build = !verify, Verify = false });
+                    var prepared = PublishCommand.Prepare(repo, dotnet, request);
                     publish = () => PublishCommand.Run(prepared);
+                }
+                else if (CanAskToPublish(push, canAsk: !result.GetValue(Yes) && !Console.IsInputRedirected,
+                             hasWorkshopItem: () => request.Create || PublishedFileIdFile.Read(repo.Properties(dotnet).AboutDir) is not null))
+                {
+                    // Asked only once the tag is pushed; the Workshop inputs are checked after a yes.
+                    publish = () => PublishCommand.Run(PublishCommand.Prepare(repo, dotnet, request));
+                    askToPublish = ReleaseTag.AskOnConsole;
                 }
                 else if (PublishCommand.WorkshopOptions.FirstOrDefault(option => result.GetResult(option) is { Implicit: false }) is { } stray)
                 {
@@ -88,8 +103,18 @@ public static class VersionCommand
                     push,
                     confirm: result.GetValue(Yes) ? _ => true : ReleaseTag.AskOnConsole,
                     verify: verify ? version => Verify(repo, dotnet, allowExperimental, version) : null,
-                    publish: publish);
+                    publish: publish,
+                    askToPublish: askToPublish);
             });
+
+    /// <summary>
+    /// Whether to ask, once the tag is pushed, if the new version should be published: only when the tag is pushed,
+    /// the mod has a Workshop item to update (or --create), and there is someone to ask. --yes does not answer this
+    /// question, so scripts publish only with --publish.
+    /// </summary>
+    /// <param name="hasWorkshopItem">Whether there is a Workshop item to publish to; only called when it matters.</param>
+    internal static bool CanAskToPublish(bool push, bool canAsk, Func<bool> hasWorkshopItem) =>
+        push && canAsk && hasWorkshopItem();
 
     /// <param name="confirm">
     /// Asked yes/no questions before anything is tagged: whether to push the current branch when no branch of
@@ -100,8 +125,13 @@ public static class VersionCommand
     /// check fails. Null skips the check (--no-verify).
     /// </param>
     /// <param name="publish">
-    /// Run once the tag is pushed (--publish); returns its exit code. Null publishes nothing. It may upload the build
-    /// <paramref name="verify"/> made, so the working tree must be clean.
+    /// Run once the tag is pushed (--publish, or a yes to <paramref name="askToPublish"/>); returns its exit code.
+    /// Null publishes nothing. It may upload the build <paramref name="verify"/> made, so the working tree must be clean.
+    /// </param>
+    /// <param name="askToPublish">
+    /// When given, <paramref name="publish"/> runs only if this answers yes to a question asked after the tag is
+    /// pushed, when every other check has passed. Not asked when the working tree has uncommitted changes.
+    /// Null runs <paramref name="publish"/> without asking.
     /// </param>
     public static int Run(
         RepoLayout repo,
@@ -110,9 +140,10 @@ public static class VersionCommand
         bool push = true,
         Func<string, bool>? confirm = null,
         Action<System.Version>? verify = null,
-        Func<int>? publish = null)
+        Func<int>? publish = null,
+        Func<string, bool>? askToPublish = null)
     {
-        if (publish is not null && !push)
+        if (publish is not null && askToPublish is null && !push)
         {
             throw new ToolException("--publish needs the tag pushed; drop --no-push.");
         }
@@ -120,7 +151,7 @@ public static class VersionCommand
         var plan = ReleaseTag.Prepare(repo.Root, requested, remote, push);
 
         // The build that verification makes, and that publish uploads, is of the working tree; the tag marks HEAD.
-        if (publish is not null && ReleaseTag.HasUncommittedChanges(repo.Root))
+        if (publish is not null && askToPublish is null && ReleaseTag.HasUncommittedChanges(repo.Root))
         {
             throw new ToolException("The working tree has uncommitted changes, so nothing was tagged. --publish uploads the build of " +
                                     "the working tree, which must be the tagged commit: commit or stash them first.");
@@ -147,9 +178,25 @@ public static class VersionCommand
         }
 
         var exitCode = ReleaseTag.Finish(plan, confirm ?? ReleaseTag.AskOnConsole);
-        if (exitCode != 0 || publish is null)
+        if (exitCode != 0 || publish is null || !push)
         {
             return exitCode;
+        }
+
+        if (askToPublish is not null)
+        {
+            Console.WriteLine();
+            if (ReleaseTag.HasUncommittedChanges(repo.Root))
+            {
+                Console.WriteLine($"Not publishing: the working tree has uncommitted changes, so its build is not {plan.Tag}. " +
+                                  "Commit or stash them, then run rim-mod-tool publish from the tagged commit.");
+                return 0;
+            }
+
+            if (!askToPublish($"{plan.Tag} is pushed. Publish it to the Steam Workshop? (--publish publishes without asking)"))
+            {
+                return 0;
+            }
         }
 
         Console.WriteLine();

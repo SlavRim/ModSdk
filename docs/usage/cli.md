@@ -60,12 +60,18 @@ name). Declining that, or uncommitted changes alone, asks whether to push the ta
 command can be rerun. `--no-push` only creates the tag locally.
 
 `version` verifies with `-p:ModVersion=X.Y.Z`, so the build it checks already carries the
-release version. `version --publish` uploads that build once the tag is pushed, without
+release version. Once every check has passed and the tag is pushed, when the mod has a
+Workshop item (or `--create` is given) and the working tree is clean, it asks whether to
+publish the new version; `--publish` publishes without asking. `--yes` does not answer that question and nothing is asked
+without a terminal, so those publish only with `--publish`. A mod that was never published
+has no `About/PublishedFileId.txt` and is not asked about: publish it once by hand first
+(`publish --create`), or pass `--create` to `version`. Publishing uploads that build once the tag is pushed, without
 building or verifying again (with `--no-verify`, it builds the tagged commit first). Since
 that build is of the working tree, `--publish` refuses uncommitted changes. It takes `publish`'s Workshop options (`--change-note`, `--change-note-file`,
-`--create`, `--sync-metadata`, `--sync-preview`, `--visibility`), which are errors without
-`--publish`. Those inputs (generated files, About.xml limits, the Workshop item id or
-`--create`) are checked before anything is tagged. If the upload itself fails, the tag
+`--create`, `--sync-metadata`, `--sync-preview`, `--visibility`), which are errors when it
+neither publishes with `--publish` nor asks. Those inputs (generated files, About.xml limits, the Workshop item id or
+`--create`) are checked before anything is tagged with `--publish`, and after a yes to the
+question otherwise, when the tag is already pushed. If they or the upload fail then, the tag
 stays pushed; fix the problem and run `publish` from the tagged commit. `--publish` cannot
 be combined with `--no-push`.
 
