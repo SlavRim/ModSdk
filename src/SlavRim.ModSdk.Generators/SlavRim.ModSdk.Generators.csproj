@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
 	<!--
-		Source generators the SDK adds to every mod (Sdk.targets references the assembly from the
+		Source generators and code analyzers the SDK adds to every mod (Sdk.targets references the assembly from the
 		SlavRim.ModSdk package's analyzers/dotnet/cs folder). Not a package of its own: SlavRim.ModSdk
 		packs it. netstandard2.0, as the compiler requires of generators.
 	-->
@@ -20,6 +20,9 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<!-- Analyzer release tracking (RS2008): move rules from Unshipped to Shipped when releasing. -->
+		<AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
+		<AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
 		<!-- WithCulture: otherwise ".cs" makes MSBuild take it for a Czech resource, for a satellite assembly. -->
 		<EmbeddedResource Include="BuildMetadata.cs.in" LogicalName="BuildMetadata.cs.in" WithCulture="false" />
 	</ItemGroup>

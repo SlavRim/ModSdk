@@ -8,6 +8,7 @@ For mod authors using the SDK in a mod.
 - [Migrating an existing mod](usage/migration.md) — quick path, starting from ExampleMod, full in-place migration
 - [Version definitions](usage/versions.md) — `versions.json`, generated files, `RW_*` symbols
 - [Build output and deployment](usage/build-and-deploy.md) — `build/<ModName>/`, mod version from git tags, deploying to the game, zip packages
+- [Code analysis](usage/code-analysis.md) — the SDK's analyzer warnings (`SRSDK001` translation key literals) and how to turn them off
 - [Publishing to the Steam Workshop](usage/publishing.md) — `rim-mod-tool publish`
 - [Workshop description from the README](usage/workshop-description.md) — Markdown to Steam BBCode and in-game text: what is supported and what is not
 - [Command reference](usage/cli.md) — every `rim-mod-tool` command and option

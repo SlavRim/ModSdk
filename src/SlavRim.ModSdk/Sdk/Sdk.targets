@@ -201,10 +201,13 @@
 		added to the project's RootNamespace by a source generator from this package (so the IDE knows it
 		too). The generator leaves it out when the project declares a BuildMetadata type of its own (other
 		than a partial class extending it); set GenerateBuildMetadataClass to false to leave it out anyway.
+		The same assembly holds the SDK's code analyzers (SRSDK001: translation key literals used instead
+		of the Translations class; see docs/usage/code-analysis.md), so it is referenced either way.
 	-->
-	<ItemGroup Condition="'$(GenerateBuildMetadataClass)' != 'false'">
+	<ItemGroup>
 		<Analyzer Include="$(MSBuildThisFileDirectory)../analyzers/dotnet/cs/SlavRim.ModSdk.Generators.dll" />
 		<CompilerVisibleProperty Include="RootNamespace" />
+		<CompilerVisibleProperty Include="GenerateBuildMetadataClass" />
 	</ItemGroup>
 
 	<!-- Assembly metadata, readable at runtime through AssemblyMetadataAttribute. -->

@@ -8,6 +8,10 @@ the tag with `rim-sdk-tool publish`, which validates the release first.
 Commit and push everything that goes into the release; `publish` refuses uncommitted
 changes, because it validates the working tree but tags `HEAD`.
 
+Move the rules in `src/SlavRim.ModSdk.Generators/AnalyzerReleases.Unshipped.md` to a
+`## Release X.Y.Z` section of `AnalyzerReleases.Shipped.md` (Roslyn's
+[analyzer release tracking](https://github.com/dotnet/roslyn-analyzers/blob/main/src/Microsoft.CodeAnalysis.Analyzers/ReleaseTrackingAnalyzers.Help.md)).
+
 Do not touch ExampleMod's pins; they move after publication (see
 [ExampleMod](development.md#examplemod)). If the release needs ExampleMod changes, have
 the submodule point at its `sdk/X.Y.Z` branch.

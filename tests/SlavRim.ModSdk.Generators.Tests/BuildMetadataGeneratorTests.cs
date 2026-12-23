@@ -12,7 +12,10 @@ public class BuildMetadataGeneratorTests
     private const string RootNamespace = "My.Mod";
 
     /// <summary>Runs the generator over <paramref name="sources"/>; returns its output (null when it added nothing) and the compiler's errors.</summary>
-    private static (string? Generated, ImmutableArray<Diagnostic> Errors) Run(string? rootNamespace, params string[] sources)
+    private static (string? Generated, ImmutableArray<Diagnostic> Errors) Run(string? rootNamespace, params string[] sources) =>
+        RunWith(rootNamespace is null ? [] : new() { ["build_property.RootNamespace"] = rootNamespace }, sources);
+
+    private static (string? Generated, ImmutableArray<Diagnostic> Errors) RunWith(Dictionary<string, string> globalOptions, params string[] sources)
     {
         var parse = new CSharpParseOptions(LanguageVersion.Latest);
         var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
@@ -24,7 +27,7 @@ public class BuildMetadataGeneratorTests
             references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
-        var options = new Options(rootNamespace is null ? [] : new() { ["build_property.RootNamespace"] = rootNamespace });
+        var options = new Options(globalOptions);
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             [new BuildMetadataGenerator().AsSourceGenerator()], optionsProvider: options, parseOptions: parse);
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out _);
@@ -108,6 +111,22 @@ public class BuildMetadataGeneratorTests
     [Fact]
     public void GeneratesNothingWithoutARootNamespace() =>
         Assert.Null(Run(null, "public static class Other { }").Generated);
+
+    [Theory]
+    [InlineData("false")]
+    [InlineData(" False ")]
+    public void GeneratesNothingWhenTurnedOff(string value) =>
+        Assert.Null(RunWith(
+            new() { ["build_property.RootNamespace"] = RootNamespace, ["build_property.GenerateBuildMetadataClass"] = value },
+            "public static class Other { }").Generated);
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("true")]
+    public void GeneratesWhenNotTurnedOff(string value) =>
+        Assert.NotNull(RunWith(
+            new() { ["build_property.RootNamespace"] = RootNamespace, ["build_property.GenerateBuildMetadataClass"] = value },
+            "public static class Other { }").Generated);
 
     [Fact]
     public void TheTemplateIsEmbedded() =>

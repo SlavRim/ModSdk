@@ -40,8 +40,12 @@ public sealed class BuildMetadataGenerator : IIncrementalGenerator
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
+        // "" when the class is turned off (GenerateBuildMetadataClass=false) or the project has no RootNamespace.
         var rootNamespace = context.AnalyzerConfigOptionsProvider.Select(static (options, _) =>
-            options.GlobalOptions.TryGetValue("build_property.RootNamespace", out var value) ? value.Trim() : "");
+            options.GlobalOptions.TryGetValue("build_property.GenerateBuildMetadataClass", out var enabled)
+                && enabled.Trim().Equals("false", StringComparison.OrdinalIgnoreCase)
+                ? ""
+                : options.GlobalOptions.TryGetValue("build_property.RootNamespace", out var value) ? value.Trim() : "");
 
         // Each top-level BuildMetadata type the project declares: its namespace, and whether it is a partial class.
         var declarations = context.SyntaxProvider

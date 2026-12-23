@@ -87,7 +87,8 @@ delete it to switch to the generated one. The exception is a `partial class Buil
 the `RootNamespace`, which extends the generated class. The generator reads the code as the
 compiler parses it: comments, strings, code in inactive `#if` blocks and nested types do not
 count. Set `<GenerateBuildMetadataClass>false</GenerateBuildMetadataClass>` to leave the class
-out without adding a file; the attributes are embedded either way.
+out without adding a file; the attributes are embedded, and the SDK's
+[code analyzers](code-analysis.md) run, either way.
 
 ## Deploying to the game
 
