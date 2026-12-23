@@ -196,6 +196,17 @@
 		</PropertyGroup>
 	</Target>
 
+	<!--
+		The BuildMetadata class, which reads that metadata (BuildMetadata.Version, .PackageId, .Summary, ...),
+		added to the project's RootNamespace by a source generator from this package (so the IDE knows it
+		too). The generator leaves it out when the project declares a BuildMetadata type of its own (other
+		than a partial class extending it); set GenerateBuildMetadataClass to false to leave it out anyway.
+	-->
+	<ItemGroup Condition="'$(GenerateBuildMetadataClass)' != 'false'">
+		<Analyzer Include="$(MSBuildThisFileDirectory)../analyzers/dotnet/cs/SlavRim.ModSdk.Generators.dll" />
+		<CompilerVisibleProperty Include="RootNamespace" />
+	</ItemGroup>
+
 	<!-- Assembly metadata, readable at runtime through AssemblyMetadataAttribute. -->
 	<Target Name="GenerateBuildMetadata"
 			BeforeTargets="CoreCompile"
@@ -206,9 +217,21 @@
 			<_BuildMetadataFile>$(IntermediateOutputPath)BuildMetadata.g.cs</_BuildMetadataFile>
 		</PropertyGroup>
 
+		<!-- The packageId: the project's PackageId, or About.xml's packageId when the project sets none. -->
+		<XmlPeek Condition="'$(ModPackageId)' == '' and Exists('$(AssetsDir)About/About.xml')"
+				 XmlInputPath="$(AssetsDir)About/About.xml"
+				 Query="/ModMetaData/packageId/text()">
+			<Output TaskParameter="Result" PropertyName="_BuildMetadataPackageId" />
+		</XmlPeek>
+		<PropertyGroup>
+			<_BuildMetadataPackageId Condition="'$(ModPackageId)' != ''">$(ModPackageId)</_BuildMetadataPackageId>
+			<_BuildMetadataPackageId>$(_BuildMetadataPackageId.Trim())</_BuildMetadataPackageId>
+		</PropertyGroup>
+
 		<ItemGroup>
 			<_BuildMetadataLine Include="// &lt;auto-generated/&gt;" />
 			<_BuildMetadataLine Include="[assembly: System.Reflection.AssemblyMetadata(&quot;$(AssemblyName).ModName&quot;, &quot;$(ModName)&quot;)]" />
+			<_BuildMetadataLine Include="[assembly: System.Reflection.AssemblyMetadata(&quot;$(AssemblyName).PackageId&quot;, &quot;$(_BuildMetadataPackageId)&quot;)]" />
 			<_BuildMetadataLine Include="[assembly: System.Reflection.AssemblyMetadata(&quot;$(AssemblyName).Version&quot;, &quot;$(ModVersion)&quot;)]" />
 			<_BuildMetadataLine Include="[assembly: System.Reflection.AssemblyMetadata(&quot;$(AssemblyName).GameVersion&quot;, &quot;$(GameVersion)&quot;)]" />
 			<_BuildMetadataLine Include="[assembly: System.Reflection.AssemblyMetadata(&quot;$(AssemblyName).TargetFramework&quot;, &quot;$(RimWorldTargetFramework)&quot;)]" />

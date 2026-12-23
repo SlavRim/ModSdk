@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!--
+		Source generators the SDK adds to every mod (Sdk.targets references the assembly from the
+		SlavRim.ModSdk package's analyzers/dotnet/cs folder). Not a package of its own: SlavRim.ModSdk
+		packs it. netstandard2.0, as the compiler requires of generators.
+	-->
+	<PropertyGroup>
+		<TargetFramework>netstandard2.0</TargetFramework>
+		<LangVersion>latest</LangVersion>
+		<Nullable>enable</Nullable>
+		<IsPackable>false</IsPackable>
+		<IsRoslynComponent>true</IsRoslynComponent>
+		<EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<!-- The compiler that loads the generator provides it. -->
+		<PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" PrivateAssets="all" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- WithCulture: otherwise ".cs" makes MSBuild take it for a Czech resource, for a satellite assembly. -->
+		<EmbeddedResource Include="BuildMetadata.cs.in" LogicalName="BuildMetadata.cs.in" WithCulture="false" />
+	</ItemGroup>
+
+</Project>

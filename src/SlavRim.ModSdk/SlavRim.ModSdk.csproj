@@ -24,4 +24,23 @@
 		<None Include="README.md" Pack="true" PackagePath="\" />
 	</ItemGroup>
 
+	<!-- The source generators Sdk.targets adds to every mod, packed into analyzers/dotnet/cs. -->
+	<ItemGroup>
+		<ProjectReference Include="..\SlavRim.ModSdk.Generators\SlavRim.ModSdk.Generators.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+	</ItemGroup>
+
+	<PropertyGroup>
+		<TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);AddGeneratorsToPackage</TargetsForTfmSpecificContentInPackage>
+	</PropertyGroup>
+
+	<Target Name="AddGeneratorsToPackage">
+		<MSBuild Projects="..\SlavRim.ModSdk.Generators\SlavRim.ModSdk.Generators.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)" RemoveProperties="TargetFramework;RuntimeIdentifier">
+			<Output TaskParameter="TargetOutputs" ItemName="_GeneratorAssembly" />
+		</MSBuild>
+		<Error Condition="!Exists('@(_GeneratorAssembly)')" Text="@(_GeneratorAssembly) is missing: build the solution (or the SDK project) before packing with --no-build." />
+		<ItemGroup>
+			<TfmSpecificPackageFile Include="@(_GeneratorAssembly)" PackagePath="analyzers/dotnet/cs" />
+		</ItemGroup>
+	</Target>
+
 </Project>

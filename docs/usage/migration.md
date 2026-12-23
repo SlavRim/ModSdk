@@ -43,10 +43,7 @@ under `Assets/`, for example a mod built with an earlier version of this SDK) an
    - `update` pins the latest SDK and tool in `global.json` and
      `.config/dotnet-tools.json`, creating them when missing.
    - `setup` switches the project to `Sdk="SlavRim.ModSdk"` if needed and writes the
-     local game paths and launch settings. When it switches the project, it also adds
-     `src/BuildMetadata.cs` (ExampleMod's class that reads the mod version, game
-     version, and commit the SDK writes into the assembly) unless the project already has a
-     `BuildMetadata.cs`.
+     local game paths and launch settings.
    - `sync` regenerates the files listed under [What gets regenerated](#what-gets-regenerated),
      including the solution's configurations.
 
@@ -92,9 +89,10 @@ old mod had.
 3. **Remove the example content**: `src/Mod.cs`, `src/Definitions.cs`,
    `Assets/Languages/`, and `Assets/About/Preview.png` (your own preview may be
    `Preview.png`, `Preview.gif`, or both; see [Publishing](publishing.md)).
-   `src/BuildMetadata.cs` reads the build information the SDK writes into the
-   assembly (game version, configuration, commit); keep it and change its namespace, or
-   delete it.
+   The SDK generates the `BuildMetadata` class (mod version, game version, commit, ...)
+   in your `RootNamespace`, see
+   [Build metadata](build-and-deploy.md#build-metadata); a `BuildMetadata` class the mod
+   already declares replaces it, so delete an old copy to use the generated one.
 
 4. **Copy your mod in**:
    - your C# source into `src/`, without the old `.csproj`, `Properties/AssemblyInfo.cs`,
@@ -148,8 +146,7 @@ Do the migration on a branch:
    `src/` or keep a separate solution for them.
 
 4. Change the project SDK (`rim-mod-tool setup` in step 8 does this for a
-   `Microsoft.NET.Sdk` project, and then also adds `src/BuildMetadata.cs`; when you
-   change it by hand, copy that file from ExampleMod if you want it) and remove old build settings that conflict with the SDK:
+   `Microsoft.NET.Sdk` project) and remove old build settings that conflict with the SDK:
    ```xml
    <Project Sdk="SlavRim.ModSdk">
        <PropertyGroup>

@@ -10,12 +10,14 @@
 	</Folder>
 	<Folder Name="/src/">
 		<Project Path="src/SlavRim.ModSdk/SlavRim.ModSdk.csproj" />
+		<Project Path="src/SlavRim.ModSdk.Generators/SlavRim.ModSdk.Generators.csproj" />
 	</Folder>
 	<Folder Name="/tools/">
 		<Project Path="tools/SlavRim.ModTool/SlavRim.ModTool.csproj" />
 		<Project Path="tools/SlavRim.SdkTool/SlavRim.SdkTool.csproj" />
 	</Folder>
 	<Folder Name="/tests/">
+		<Project Path="tests/SlavRim.ModSdk.Generators.Tests/SlavRim.ModSdk.Generators.Tests.csproj" />
 		<Project Path="tests/SlavRim.ModTool.Tests/SlavRim.ModTool.Tests.csproj" />
 		<Project Path="tests/SlavRim.SdkTool.Tests/SlavRim.SdkTool.Tests.csproj" />
 	</Folder>

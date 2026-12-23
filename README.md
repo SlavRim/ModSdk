@@ -4,6 +4,8 @@ Reusable MSBuild SDK and tooling for RimWorld mods: one project builds every sup
 game version, packages and deploys the mod, and publishes it to the Steam Workshop.
 
 - **`src/SlavRim.ModSdk`** — the MSBuild SDK (packs to `SlavRim.ModSdk.nupkg`).
+- **`src/SlavRim.ModSdk.Generators`** — the source generators the SDK adds to every mod (the
+  `BuildMetadata` class); packed inside `SlavRim.ModSdk`, not published on its own.
 - **`tools/SlavRim.ModTool`** — `rim-mod-tool`, a cross-platform C# CLI that manages
   versions, builds, and Workshop uploads.
 - **`tools/SlavRim.SdkTool`** — `rim-sdk-tool`, maintainer tooling for this repository:

@@ -117,12 +117,6 @@ public static class SetupCommand
         {
             case ProjectSdkUpdater.Result.Updated:
                 Console.WriteLine($"Switched {project} to <Project Sdk=\"{ProjectSdkUpdater.ModSdk}\">.");
-                // Only when switching, so a mod that deleted the file does not get it back on every setup.
-                if (BuildMetadataWriter.AddIfMissing(repo) is { } buildMetadata)
-                {
-                    Console.WriteLine($"Added {Path.GetRelativePath(repo.Root, buildMetadata)} (build information for startup logs: BuildMetadata.Summary).");
-                }
-
                 break;
             case ProjectSdkUpdater.Result.Unsupported:
                 Console.Error.WriteLine(

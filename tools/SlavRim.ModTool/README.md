@@ -53,10 +53,7 @@ version         verify, then tag the current commit vX.Y.Z (or bump major/minor/
 from the mod root or any subdirectory.
 
 `setup` switches the project to the mod SDK, replacing `Sdk="Microsoft.NET.Sdk"` with
-`Sdk="SlavRim.ModSdk"` in `src/<Project>.csproj` (other SDKs are left alone with a warning). When it switches the project, it also adds
-`src/BuildMetadata.cs`, ExampleMod's class for reading the build information the SDK
-embeds (mod version, game version, commit), unless the project has a `BuildMetadata.cs`
-already. Where `global.json` has no `SlavRim.ModSdk` pin
+`Sdk="SlavRim.ModSdk"` in `src/<Project>.csproj` (other SDKs are left alone with a warning). Where `global.json` has no `SlavRim.ModSdk` pin
 or the local tool manifest has no `SlavRim.ModTool` pin, it adds one at the running tool's own
 version (creating the files if needed) and runs `dotnet tool restore` unless `--no-restore`
 is given. Existing pins are kept; use `update` to move them to the latest release.

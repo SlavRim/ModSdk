@@ -54,12 +54,40 @@ The version is used for:
 - `AssemblyVersion` and `AssemblyFileVersion` (`1.2.1.0`, without the pre-release part) and
   `AssemblyInformationalVersion` (`1.2.1-dev.3+<full commit hash>`);
 - the `AssemblyMetadata` attribute `<AssemblyName>.Version`, read at runtime like the other
-  build metadata by `BuildMetadata.Version` in ExampleMod's `src/BuildMetadata.cs`
-  (which `rim-mod-tool setup` adds to a mod it switches to the SDK);
+  build metadata by `BuildMetadata.Version` (see [Build metadata](#build-metadata));
 - `"version"` in `build-info.json`.
 
 CI needs the full history and tags, or every build is `0.0.0-dev`: check out with
 `actions/checkout`'s `fetch-depth: 0`.
+
+## Build metadata
+
+Every build embeds `AssemblyMetadata` attributes named `<AssemblyName>.<Key>` and generates a
+static `BuildMetadata` class in the project's `RootNamespace` that reads them:
+
+| Member | Value |
+|---|---|
+| `ModName` | `<ModName>` |
+| `PackageId` | `<PackageId>`, or `packageId` in `About/About.xml` when the project sets none |
+| `Version` | the [mod version](#mod-version) |
+| `GameVersion`, `TargetFramework`, `Configuration` | what the build targets |
+| `Commit` | the short commit hash |
+| `Summary` | `1.2.1-dev.3, target 1.7 (net10.0), 1.7_DEBUG, commit 846d66f` |
+
+```csharp
+Log.Message($"[{BuildMetadata.ModName}] {BuildMetadata.Summary}");
+var harmony = new Harmony(BuildMetadata.PackageId);
+```
+
+The class is `partial`, so a mod can add members to it (`partial class BuildMetadata` in the
+`RootNamespace`, in any file). A source generator in the SDK adds it, so the IDE knows it too. A project that declares a
+`BuildMetadata` type of its own, in any file and namespace, keeps that one and gets no
+generated class, so mods that copied ExampleMod's `src/BuildMetadata.cs` build as before;
+delete it to switch to the generated one. The exception is a `partial class BuildMetadata` in
+the `RootNamespace`, which extends the generated class. The generator reads the code as the
+compiler parses it: comments, strings, code in inactive `#if` blocks and nested types do not
+count. Set `<GenerateBuildMetadataClass>false</GenerateBuildMetadataClass>` to leave the class
+out without adding a file; the attributes are embedded either way.
 
 ## Deploying to the game
 
