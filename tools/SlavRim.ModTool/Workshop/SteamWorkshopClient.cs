@@ -111,22 +111,62 @@ public sealed class SteamWorkshopClient : IWorkshopClient
             Require(SteamUGC.SetItemVisibility(handle, ToSteam(visibility)), "visibility");
         }
 
+        // A null change note reaches Steam as NULL: no change log entry, so a page edit is not shown as a new version.
+        var action = update.IsPageEdit ? "update the Workshop item's page" : "upload the Workshop item";
         var call = SteamUGC.SubmitItemUpdate(handle, update.ChangeNote);
         var lastReport = (Status: EItemUpdateStatus.k_EItemUpdateStatusInvalid, Processed: 0UL);
+        var lastChange = DateTime.UtcNow;
 
-        // Uploads can take a long time; there is no overall timeout while Steam reports progress.
-        var result = Await<SubmitItemUpdateResult_t>(call, "upload the Workshop item", timeout: null, onPump: () =>
+        // Uploads can take a long time; there is no overall timeout while Steam reports progress. Preparing the
+        // config is quick, though, so Steam sitting there without a change for long means it will not go on.
+        var result = Await<SubmitItemUpdateResult_t>(call, action, timeout: null, onPump: () =>
         {
             var status = SteamUGC.GetItemUpdateProgress(handle, out var processed, out var total);
             if (status != lastReport.Status || processed != lastReport.Processed)
             {
                 lastReport = (status, processed);
+                lastChange = DateTime.UtcNow;
                 progress.Report(new WorkshopProgress(Describe(status), processed, total));
+            }
+            else if (status is EItemUpdateStatus.k_EItemUpdateStatusPreparingConfig or EItemUpdateStatus.k_EItemUpdateStatusInvalid
+                     && DateTime.UtcNow - lastChange > CallTimeout)
+            {
+                throw new ToolException(
+                    $"Steam has been preparing to {action} for {CallTimeout.TotalMinutes:0} minutes without going on. " +
+                    "Check that Steam is online, that no other upload of this item is running, and try again.");
             }
         });
 
-        EnsureOk(result.m_eResult, "upload the Workshop item");
+        EnsureOk(result.m_eResult, action);
         return new WorkshopResult(result.m_bUserNeedsToAcceptWorkshopLegalAgreement);
+    }
+
+    public WorkshopItemDetails? GetItem(ulong publishedFileId)
+    {
+        var query = SteamUGC.CreateQueryUGCDetailsRequest([new PublishedFileId_t(publishedFileId)], 1);
+        if (query == UGCQueryHandle_t.Invalid)
+        {
+            throw new ToolException("Steam refused to look up the Workshop item.");
+        }
+
+        try
+        {
+            SteamUGC.SetReturnLongDescription(query, true);
+            var completed = Await<SteamUGCQueryCompleted_t>(SteamUGC.SendQueryUGCRequest(query), "look up the Workshop item", CallTimeout, onPump: null);
+            EnsureOk(completed.m_eResult, "look up the Workshop item");
+            if (completed.m_unNumResultsReturned == 0 || !SteamUGC.GetQueryUGCResult(query, 0, out var details))
+            {
+                throw new ToolException($"Steam returned nothing for Workshop item {publishedFileId}. Check About/PublishedFileId.txt.");
+            }
+
+            EnsureOk(details.m_eResult, "look up the Workshop item");
+            var tags = details.m_rgchTags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            return new WorkshopItemDetails(details.m_rgchTitle, details.m_rgchDescription, tags, details.m_nPreviewFileSize, FromSteam(details.m_eVisibility));
+        }
+        finally
+        {
+            SteamUGC.ReleaseQueryUGCRequest(query);
+        }
     }
 
     public void Dispose()
@@ -217,6 +257,15 @@ public sealed class SteamWorkshopClient : IWorkshopClient
         WorkshopVisibility.Private => ERemoteStoragePublishedFileVisibility.k_ERemoteStoragePublishedFileVisibilityPrivate,
         WorkshopVisibility.Unlisted => ERemoteStoragePublishedFileVisibility.k_ERemoteStoragePublishedFileVisibilityUnlisted,
         _ => throw new ArgumentOutOfRangeException(nameof(visibility)),
+    };
+
+    private static WorkshopVisibility? FromSteam(ERemoteStoragePublishedFileVisibility visibility) => visibility switch
+    {
+        ERemoteStoragePublishedFileVisibility.k_ERemoteStoragePublishedFileVisibilityPublic => WorkshopVisibility.Public,
+        ERemoteStoragePublishedFileVisibility.k_ERemoteStoragePublishedFileVisibilityFriendsOnly => WorkshopVisibility.FriendsOnly,
+        ERemoteStoragePublishedFileVisibility.k_ERemoteStoragePublishedFileVisibilityPrivate => WorkshopVisibility.Private,
+        ERemoteStoragePublishedFileVisibility.k_ERemoteStoragePublishedFileVisibilityUnlisted => WorkshopVisibility.Unlisted,
+        _ => null,
     };
 
     private static string Describe(EItemUpdateStatus status) => status switch

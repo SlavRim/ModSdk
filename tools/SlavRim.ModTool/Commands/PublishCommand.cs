@@ -42,7 +42,7 @@ public static class PublishCommand
         Description = "Ask whether to also sync the item's title and description and its preview image, for each not already chosen with --sync-metadata or --sync-preview.",
     };
 
-    private static readonly Option<bool> OnlySync = new("--only-sync")
+    private static readonly Option<bool> OnlySync = new("--only-sync", "--sync-only")
     {
         Description = "Update only the existing item's page, without building or uploading the mod: its title, description and tags (--sync-metadata), preview image (--sync-preview) and visibility (--visibility). Without --sync-metadata or --sync-preview it asks about each.",
     };
@@ -155,7 +155,7 @@ public static class PublishCommand
 
         if (request.OnlySync && request.ChangeNote.Length > 0)
         {
-            throw new ToolException("--only-sync uploads no new version, so it takes no change note.");
+            throw new ToolException("--only-sync only edits the Workshop page and adds no new version to its change log, so it takes no change note.");
         }
 
         var table = VersionTableStore.Load(repo.VersionsFile);
@@ -324,18 +324,15 @@ public static class PublishCommand
         }
     }
 
-    /// <summary>--only-sync: updates the item's page (metadata, preview, visibility) and leaves its content as it is.</summary>
+    /// <summary>
+    /// --only-sync: updates the item's page (metadata, preview, visibility) and leaves its content as it is. Only what
+    /// differs from the item on Steam is sent; Steam does not finish an update that changes nothing.
+    /// </summary>
     private static int RunOnlySync(Prepared prepared, VersionTable table)
     {
         var (request, preview) = prepared.Settle();
         var (_, _, _, properties, about, description, _, publishedFileId, _) = prepared;
         var id = publishedFileId!.Value;
-
-        if (!request.SyncMetadata && preview is null && request.Visibility is null)
-        {
-            Console.WriteLine("Nothing to sync: the Workshop item was left as it is.");
-            return 0;
-        }
 
         // Steam uploads the preview from where it is; the mod content is left out entirely.
         var update = new WorkshopUpdate(
@@ -343,12 +340,28 @@ public static class PublishCommand
             ContentDirectory: null,
             preview,
             request.SyncMetadata ? Tags(about, table) : null,
-            ChangeNote: string.Empty,
+            ChangeNote: null,
             request.SyncMetadata ? about.Name : null,
             request.SyncMetadata ? description : null,
             request.Visibility);
 
+        if (!HasPageChanges(update))
+        {
+            Console.WriteLine("Nothing to sync: the Workshop item was left as it is.");
+            return 0;
+        }
+
         using IWorkshopClient client = request.DryRun ? new DryRunWorkshopClient() : SteamWorkshopClient.Connect();
+        if (client.GetItem(id) is { } current)
+        {
+            update = WithoutUnchanged(update, current);
+            if (!HasPageChanges(update))
+            {
+                Console.WriteLine($"The Workshop item already matches: nothing to sync at {SteamWorkshop.ItemUrl(id)}.");
+                return 0;
+            }
+        }
+
         var outcome = client.SubmitUpdate(update, new Progress());
         Console.WriteLine();
 
@@ -360,9 +373,11 @@ public static class PublishCommand
 
         var synced = new[]
         {
-            request.SyncMetadata ? "title, description and tags" : null,
-            preview is not null ? "preview image" : null,
-            request.Visibility is { } visibility ? $"visibility ({visibility})" : null,
+            update.Title is not null ? "title" : null,
+            update.Description is not null ? "description" : null,
+            update.Tags is not null ? "tags" : null,
+            update.PreviewFile is not null ? "preview image" : null,
+            update.Visibility is { } visibility ? $"visibility ({visibility})" : null,
         }.OfType<string>();
         Console.WriteLine($"Synced the {string.Join(", ", synced)} of {properties.ModName} at {SteamWorkshop.ItemUrl(id)} without uploading the mod.");
 
@@ -372,6 +387,32 @@ public static class PublishCommand
         }
 
         return 0;
+    }
+
+    private static bool HasPageChanges(WorkshopUpdate update) =>
+        update.Title is not null || update.Description is not null || update.Tags is not null
+        || update.PreviewFile is not null || update.Visibility is not null;
+
+    /// <summary>
+    /// <paramref name="update"/> without the fields <paramref name="current"/> already has. The preview counts as the
+    /// same when its size matches, since Steam only reports the size of the image it has.
+    /// </summary>
+    internal static WorkshopUpdate WithoutUnchanged(WorkshopUpdate update, WorkshopItemDetails current)
+    {
+        static string Normalize(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
+
+        var sameTags = update.Tags is not null
+            && update.Tags.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(current.Tags);
+        var samePreview = update.PreviewFile is not null && new FileInfo(update.PreviewFile).Length == current.PreviewFileSize;
+
+        return update with
+        {
+            Title = update.Title is not null && update.Title.Trim() == current.Title.Trim() ? null : update.Title,
+            Description = update.Description is not null && Normalize(update.Description) == Normalize(current.Description) ? null : update.Description,
+            Tags = sameTags ? null : update.Tags,
+            PreviewFile = samePreview ? null : update.PreviewFile,
+            Visibility = update.Visibility == current.Visibility ? null : update.Visibility,
+        };
     }
 
     /// <summary>

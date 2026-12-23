@@ -15,14 +15,20 @@ public sealed class DryRunWorkshopClient : IWorkshopClient
         var files = contentDirectory is null ? [] : Directory.EnumerateFiles(contentDirectory, "*", SearchOption.AllDirectories).ToList();
         var bytes = files.Sum(file => new FileInfo(file).Length);
 
-        Console.WriteLine($"[dry run] Would update Workshop item {(update.PublishedFileId == 0 ? "(new)" : update.PublishedFileId)}:");
+        var target = update.IsPageEdit ? "the page of Workshop item" : "Workshop item";
+        Console.WriteLine($"[dry run] Would update {target} {(update.PublishedFileId == 0 ? "(new)" : update.PublishedFileId)}:");
         Console.WriteLine($"  content:     {(contentDirectory is null ? "(unchanged)" : $"{files.Count} files, {bytes:N0} bytes")}");
         Console.WriteLine($"  preview:     {update.PreviewFile ?? "(unchanged)"}");
         Console.WriteLine($"  tags:        {(update.Tags is null ? "(unchanged)" : string.Join(", ", update.Tags))}");
         Console.WriteLine($"  title:       {update.Title ?? "(unchanged)"}");
         Console.WriteLine($"  description: {(update.Description is null ? "(unchanged)" : $"{update.Description.Length} characters")}");
         Console.WriteLine($"  visibility:  {update.Visibility?.ToString() ?? "(unchanged)"}");
-        Console.WriteLine($"  change note: {(update.ChangeNote.Length == 0 ? "(none)" : update.ChangeNote)}");
+        Console.WriteLine($"  change note: {update.ChangeNote switch
+        {
+            null => "(no change log entry)",
+            "" => "(none)",
+            var note => note,
+        }}");
 
         foreach (var file in files.Order(StringComparer.Ordinal))
         {
@@ -40,6 +46,8 @@ public sealed class DryRunWorkshopClient : IWorkshopClient
 
         return new WorkshopResult(NeedsLegalAgreement: false);
     }
+
+    public WorkshopItemDetails? GetItem(ulong publishedFileId) => null;
 
     public void Dispose()
     {

@@ -192,6 +192,39 @@ public class WorkshopTests
     }
 
     [Fact]
+    public void WithoutUnchanged_DropsWhatTheItemAlreadyHas()
+    {
+        var preview = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllBytes(preview, new byte[10]);
+            var update = new WorkshopUpdate(1, null, preview, ["Mod", "1.6"], "", "Title", "Line 1\nLine 2", WorkshopVisibility.Public);
+            var current = new WorkshopItemDetails("Title", "Line 1\r\nLine 2\r\n", ["1.6", "mod"], 10, WorkshopVisibility.Public);
+
+            var result = PublishCommand.WithoutUnchanged(update, current);
+
+            Assert.Null(result.Title);
+            Assert.Null(result.Description);
+            Assert.Null(result.Tags);
+            Assert.Null(result.PreviewFile);
+            Assert.Null(result.Visibility);
+        }
+        finally
+        {
+            File.Delete(preview);
+        }
+    }
+
+    [Fact]
+    public void WithoutUnchanged_KeepsWhatDiffers()
+    {
+        var update = new WorkshopUpdate(1, null, null, ["Mod", "1.7"], "", "New title", "New", WorkshopVisibility.Public);
+        var current = new WorkshopItemDetails("Old title", "Old", ["Mod", "1.6"], 0, WorkshopVisibility.Private);
+
+        Assert.Equal(update, PublishCommand.WithoutUnchanged(update, current));
+    }
+
+    [Fact]
     public void DryRun_ShowsContentAndTagsUnchangedForOnlySync()
     {
         using var client = new DryRunWorkshopClient();
@@ -200,7 +233,7 @@ public class WorkshopTests
         Console.SetOut(output);
         try
         {
-            client.SubmitUpdate(new WorkshopUpdate(42, null, null, null, "", "Title", null, null), new Progress<WorkshopProgress>());
+            client.SubmitUpdate(new WorkshopUpdate(42, null, null, null, null, "Title", null, null), new Progress<WorkshopProgress>());
         }
         finally
         {
@@ -210,5 +243,7 @@ public class WorkshopTests
         Assert.Contains("content:     (unchanged)", output.ToString());
         Assert.Contains("tags:        (unchanged)", output.ToString());
         Assert.Contains("title:       Title", output.ToString());
+        Assert.Contains("Would update the page of Workshop item 42", output.ToString());
+        Assert.Contains("change note: (no change log entry)", output.ToString());
     }
 }

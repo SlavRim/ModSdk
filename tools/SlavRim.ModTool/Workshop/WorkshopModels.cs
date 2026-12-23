@@ -11,18 +11,34 @@ public enum WorkshopVisibility
     Unlisted,
 }
 
-/// <summary>One Workshop item update. Null fields are left unchanged on Steam, the content included.</summary>
+/// <summary>
+/// One Workshop item update. Null fields are left unchanged on Steam, the content included. A null
+/// <see cref="ChangeNote"/> adds no entry to the item's change log, so an update without content is only an
+/// edit of the item's page, not a new version.
+/// </summary>
 public sealed record WorkshopUpdate(
     ulong PublishedFileId,
     string? ContentDirectory,
     string? PreviewFile,
     IReadOnlyList<string>? Tags,
-    string ChangeNote,
+    string? ChangeNote,
     string? Title,
     string? Description,
-    WorkshopVisibility? Visibility);
+    WorkshopVisibility? Visibility)
+{
+    /// <summary>Whether this only edits the item's page: no content, so no new version.</summary>
+    public bool IsPageEdit => ContentDirectory is null;
+}
 
 public sealed record WorkshopResult(bool NeedsLegalAgreement);
+
+/// <summary>What a Workshop item shows now, as Steam reports it.</summary>
+public sealed record WorkshopItemDetails(
+    string Title,
+    string Description,
+    IReadOnlyList<string> Tags,
+    long PreviewFileSize,
+    WorkshopVisibility? Visibility);
 
 /// <summary>The Steam Workshop operations publish needs. Implementations block until Steam answers.</summary>
 public interface IWorkshopClient : IDisposable
@@ -31,6 +47,9 @@ public interface IWorkshopClient : IDisposable
     (ulong PublishedFileId, bool NeedsLegalAgreement) CreateItem();
 
     WorkshopResult SubmitUpdate(WorkshopUpdate update, IProgress<WorkshopProgress> progress);
+
+    /// <summary>The item as it is on Steam now, or null when that cannot be known (a dry run).</summary>
+    WorkshopItemDetails? GetItem(ulong publishedFileId);
 }
 
 public sealed record WorkshopProgress(string Status, ulong BytesProcessed, ulong BytesTotal);

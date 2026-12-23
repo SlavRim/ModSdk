@@ -62,13 +62,17 @@ rim-mod-tool publish --sync --change-note "Fix a crash when loading saves"
 
 ## Updating only the Workshop page
 
-`--only-sync` updates the page of an already published item without building, verifying
-or uploading the mod: its title, description and tags (`--sync-metadata`), its preview
+`--only-sync` edits the page of an already published item, as editing it on Steam would,
+without building, verifying or uploading the mod. It is not a new version: it sends no
+change note, so nothing is added to the item's change log. It can change its title, description and tags (`--sync-metadata`), its preview
 image (`--sync-preview`) and its visibility (`--visibility`). With neither
 `--sync-metadata` nor `--sync-preview` it asks about each, as `--sync` does; with one of
 them it does just that. It takes no change note and cannot be combined with `--create`,
 and the build options (`--no-build`, `--no-verify`, `--force`) do not apply. `--dry-run`
-prints what would be sent. When nothing is chosen, nothing is sent.
+prints what would be sent. It first reads the item from Steam and sends only what differs
+(the preview counts as unchanged when its size matches); when nothing is chosen or
+nothing differs, nothing is sent. If Steam stays at "preparing" for two minutes, it stops
+with an error instead of waiting forever.
 
 ```powershell
 rim-mod-tool publish --only-sync                  # asks what to sync

@@ -118,6 +118,7 @@ public class CliTests
         Assert.True(result.GetValue<bool>("--sync"));
 
         Assert.False(Parse("publish").GetValue<bool>("--only-sync"));
+        Assert.True(Parse("publish --sync-only").GetValue<bool>("--only-sync"));
         Assert.NotEmpty(Parse("version patch --only-sync").Errors);
         // version always asks what to sync, so it has no --sync.
         Assert.NotEmpty(Parse("version patch --publish --sync").Errors);
