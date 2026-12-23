@@ -13,7 +13,7 @@
 		<ModOutputVersionPath>$(ModOutputPath)$(GameVersion)/</ModOutputVersionPath>
 		<ModOutputAssembliesPath>$(ModOutputVersionPath)$(ModAssembliesFolder)</ModOutputAssembliesPath>
 
-		<GameModsPath Condition="'$(GameDir)' != ''">$(_GameDirWithSlash)Mods/</GameModsPath>
+		<GameModsPath Condition="'$(_GameDirWithSlash)' != ''">$(_GameDirWithSlash)Mods/</GameModsPath>
 		<GameModPath Condition="'$(GameModsPath)' != ''">$(GameModsPath)$(ModName)/</GameModPath>
 		<GameModAssembliesPath Condition="'$(GameModPath)' != ''">$(GameModPath)$(ModAssembliesFolder)</GameModAssembliesPath>
 
@@ -93,26 +93,29 @@
 		<Warning Condition="'$(RimWorldDir)' != ''"
 				 Text="RimWorldDir is no longer used; set GameDir instead (LocalPaths.props, -p:GameDir, or GAME_DIR). rim-mod-tool setup --force rewrites LocalPaths.props." />
 
-		<Error Condition="'$(UseLocalGameAssemblies)' == 'true' and '$(RimWorldLocalRefsSupported)' == 'true' and '$(GameDir)' == ''"
+		<Error Condition="'$(UseLocalGameAssemblies)' == 'true' and '$(RimWorldLocalRefsSupported)' == 'true' and '$(_GameDirWithSlash)' == ''"
 			   Text="UseLocalGameAssemblies=true but no game install is configured for game $(GameVersion). Set GameDir for $(GameVersion) in LocalPaths.props, or run: rim-mod-tool setup." />
 
-		<Error Condition="'$(UseLocalGameAssemblies)' == 'true' and '$(RimWorldLocalRefsSupported)' == 'true' and '$(GameDir)' != '' and '$(_GameDirMatchesVersion)' != 'true'"
-			   Text="UseLocalGameAssemblies=true but GameDir '$(GameDir)' is game $(_GameDirVersionText), not $(GameVersion). Point GameDir at the matching game install." />
+		<Error Condition="'$(UseLocalGameAssemblies)' == 'true' and '$(RimWorldLocalRefsSupported)' == 'true' and '$(_GameDirWithSlash)' != '' and '$(_GameDirMatchesVersion)' != 'true'"
+			   Text="UseLocalGameAssemblies=true but GameDir '$(_GameDirWithSlash)' is game $(_GameDirVersionText), not $(GameVersion). Point GameDir at the matching game install." />
 
-		<Error Condition="'$(UseLocalGameAssemblies)' == 'true' and '$(RimWorldLocalRefsSupported)' == 'true' and '$(GameDir)' != '' and !Exists('$(RimWorldAssembliesDir)Assembly-CSharp.dll')"
+		<Error Condition="'$(UseLocalGameAssemblies)' == 'true' and '$(RimWorldLocalRefsSupported)' == 'true' and '$(_GameDirWithSlash)' != '' and !Exists('$(RimWorldAssembliesDir)Assembly-CSharp.dll')"
 			   Text="UseLocalGameAssemblies=true but Assembly-CSharp.dll was not found in '$(RimWorldAssembliesDir)'. Check GameDir for $(GameVersion) in LocalPaths.props." />
 
 		<Warning Condition="'$(UseLocalGameAssemblies)' == 'true' and '$(RimWorldLocalRefsSupported)' != 'true'"
 				 Text="Local game assemblies are not supported for game $(GameVersion); using NuGet reference assemblies instead." />
 
-		<Warning Condition="'$(Deploy)' == 'true' and '$(GameDir)' != '' and !Exists('$(GameDir)')"
-				 Text="GameDir '$(GameDir)' does not exist; skipping deploy. Fix GameDir for $(GameVersion) in LocalPaths.props, or set Deploy=false." />
+		<Warning Condition="'$(Deploy)' == 'true' and '$(_GameDirWithSlash)' != '' and !Exists('$(_GameDirWithSlash)')"
+				 Text="GameDir '$(_GameDirWithSlash)' does not exist; skipping deploy. Fix GameDir for $(GameVersion) in LocalPaths.props, or set Deploy=false." />
 
-		<Message Importance="normal" Condition="'$(Deploy)' == 'true' and '$(GameDir)' == ''"
+		<Message Importance="high" Condition="'$(GameDirDriveMount)' != ''"
+				 Text="GameDir '$(_GameDirOriginal)' is a Windows path; using '$(_GameDirWithSlash)' (drive mount '$(GameDirDriveMount)', exists: $([System.IO.Directory]::Exists('$(_GameDirWithSlash)'))). Set WindowsDriveMount to use a different mount root." />
+
+		<Message Importance="normal" Condition="'$(Deploy)' == 'true' and '$(_GameDirWithSlash)' == ''"
 				 Text="No GameDir for game $(GameVersion); skipping deploy." />
 
 		<Error Condition="'$(Deploy)' == 'true' and '$(_GameDirMatchesVersion)' != 'true' and '$(_GameDirVersionText)' != ''"
-			   Text="Refusing to deploy a $(GameVersion) build into '$(GameDir)' (installed version: $(_GameDirVersionText)). Point GameDir at the matching game install, or set Deploy=false." />
+			   Text="Refusing to deploy a $(GameVersion) build into '$(_GameDirWithSlash)' (installed version: $(_GameDirVersionText)). Point GameDir at the matching game install, or set Deploy=false." />
 
 		<Message Importance="high" Text="$(ModName) | game $(GameVersion) | $(RimWorldTargetFramework) | $(Configuration) | refs: $(RimWorldRefSource)" />
 
@@ -319,7 +322,7 @@
 	<Target Name="DeployMod"
 			AfterTargets="PackageMod"
 			DependsOnTargets="ValidateGameModPath"
-			Condition="'$(Deploy)' == 'true' and '$(GameModPath)' != '' and Exists('$(GameDir)') and '$(DesignTimeBuild)' != 'true'">
+			Condition="'$(Deploy)' == 'true' and '$(GameModPath)' != '' and Exists('$(_GameDirWithSlash)') and '$(DesignTimeBuild)' != 'true'">
 
 		<ItemGroup>
 			<__DeployFileGlob Include="$(ModOutputPath)**/*" />

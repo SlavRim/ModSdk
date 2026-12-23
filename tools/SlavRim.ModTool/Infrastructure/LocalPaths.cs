@@ -42,7 +42,7 @@ public static partial class LocalPaths
                 var gameDirs = XDocument.Load(localPathsFile)
                     .Descendants()
                     .Where(element => element.Name.LocalName == "GameDir" && !string.IsNullOrWhiteSpace(element.Value))
-                    .Select(element => (Directory: element.Value.Trim(), Versions: ConditionVersions(element)))
+                    .Select(element => (Directory: HostPath.Convert(element.Value.Trim()), Versions: ConditionVersions(element)))
                     .ToList();
 
                 var specific = gameDirs.FirstOrDefault(entry => entry.Versions?.Contains(version, StringComparer.OrdinalIgnoreCase) == true).Directory;
@@ -71,7 +71,7 @@ public static partial class LocalPaths
         var environment = Environment.GetEnvironmentVariable("GAME_DIR");
         if (!string.IsNullOrWhiteSpace(environment))
         {
-            generic.Add(("GAME_DIR", environment));
+            generic.Add(("GAME_DIR", HostPath.Convert(environment.Trim())));
         }
 
         foreach (var (source, directory) in generic)

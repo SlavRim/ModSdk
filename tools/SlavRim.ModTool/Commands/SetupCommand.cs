@@ -49,8 +49,9 @@ public static class SetupCommand
             installs[version] = directory;
         }
 
-        foreach (var directory in result.GetValue(GameDirs) ?? [])
+        foreach (var rawDirectory in result.GetValue(GameDirs) ?? [])
         {
+            var directory = HostPath.Convert(rawDirectory);
             if (!Directory.Exists(directory))
             {
                 Console.Error.WriteLine($"warning: RimWorld directory does not exist: {directory}");

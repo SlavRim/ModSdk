@@ -129,7 +129,31 @@
 		<RimWorldManagedSubdir Condition="'$(RimWorldManagedSubdir)' != '' and $([MSBuild]::IsOSPlatform('OSX'))">Contents/Resources/Data/Managed</RimWorldManagedSubdir>
 		<!-- GameDir may be a global property (-p:GameDir=...) that the normalization above cannot change. -->
 		<_GameDirWithSlash Condition="'$(GameDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$(GameDir)'))</_GameDirWithSlash>
-		<RimWorldAssembliesDir Condition="'$(GameDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$([System.IO.Path]::Combine('$(GameDir)', '$(RimWorldManagedSubdir)'))'))</RimWorldAssembliesDir>
+		<_GameDirOriginal>$(_GameDirWithSlash)</_GameDirOriginal>
+	</PropertyGroup>
+
+	<!--
+		A Windows path (E:\dev\RimWorld, from a shared LocalPaths.props or -p:GameDir) is converted
+		when building on Linux or macOS, so WSL and sandbox builds deploy to the same game:
+		E:\dev\RimWorld -> /e/dev/RimWorld (a sandbox mount) or /mnt/e/dev/RimWorld (WSL), whichever
+		drive root exists. Set WindowsDriveMount to force a mount root, e.g. /mnt/. Converted into
+		_GameDirWithSlash because GameDir itself may be a read-only global property.
+	-->
+	<PropertyGroup Condition="'$(_GameDirWithSlash)' != '' and !$([MSBuild]::IsOSPlatform('Windows')) and $([System.Text.RegularExpressions.Regex]::IsMatch('$(_GameDirWithSlash)', '^[A-Za-z]:[\\/]'))">
+		<_GameDirDrive>$(_GameDirWithSlash.Substring(0, 1).ToLowerInvariant())</_GameDirDrive>
+		<_GameDirDriveRest>$(_GameDirWithSlash.Substring(2).Replace('\', '/'))</_GameDirDriveRest>
+		<_GameDirDriveRoot Condition="'$(WindowsDriveMount)' != ''">$([MSBuild]::EnsureTrailingSlash('$(WindowsDriveMount)'))$(_GameDirDrive)</_GameDirDriveRoot>
+		<_GameDirDriveRoot Condition="'$(_GameDirDriveRoot)' == '' and Exists('/$(_GameDirDrive)/')">/$(_GameDirDrive)</_GameDirDriveRoot>
+		<_GameDirDriveRoot Condition="'$(_GameDirDriveRoot)' == '' and Exists('/mnt/$(_GameDirDrive)/')">/mnt/$(_GameDirDrive)</_GameDirDriveRoot>
+		<_GameDirDriveRoot Condition="'$(_GameDirDriveRoot)' == ''">/$(_GameDirDrive)</_GameDirDriveRoot>
+		<_GameDirWithSlash>$(_GameDirDriveRoot)$(_GameDirDriveRest)</_GameDirWithSlash>
+		<!-- Which root the drive mapped to: "/" (e.g. /e/...) or "/mnt/" (e.g. /mnt/e/...). -->
+		<GameDirDriveMount>$(_GameDirDriveRoot.Substring(0, $([MSBuild]::Add($(_GameDirDriveRoot.LastIndexOf('/')), 1))))</GameDirDriveMount>
+		<GameDir>$(_GameDirWithSlash)</GameDir>
+	</PropertyGroup>
+
+	<PropertyGroup>
+		<RimWorldAssembliesDir Condition="'$(_GameDirWithSlash)' != ''">$([MSBuild]::EnsureTrailingSlash('$([System.IO.Path]::Combine('$(_GameDirWithSlash)', '$(RimWorldManagedSubdir)'))'))</RimWorldAssembliesDir>
 
 		<_GameDirVersionText Condition="'$(_GameDirWithSlash)' != '' and Exists('$(_GameDirWithSlash)Version.txt')">$([System.IO.File]::ReadAllText('$(_GameDirWithSlash)Version.txt').Trim())</_GameDirVersionText>
 		<_GameDirMatchesVersion Condition="'$(GameVersion)' != '' and ('$(_GameDirVersionText)' == '' or $([System.String]::Copy('$(_GameDirVersionText)').StartsWith('$(GameVersion)')))">true</_GameDirMatchesVersion>

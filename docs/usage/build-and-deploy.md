@@ -94,6 +94,11 @@ out without adding a file; the attributes are embedded, and the SDK's
 
 Every build, from the CLI or an IDE, then mirrors the packaged mod into
 `<GameDir>/Mods/<ModName>/` the same way when a `GameDir` is known for the version.
+
+
+### Windows paths on Linux
+
+A Windows `GameDir` (`E:\dev\RimWorld`, from a shared `LocalPaths.props`, `GAME_DIR` or `-p:GameDir`) is converted when building on Linux or macOS, so WSL and sandbox builds deploy to the same game. `E:\dev\RimWorld` becomes `/e/dev/RimWorld` when `/e` exists, otherwise `/mnt/e/dev/RimWorld`. Set `WindowsDriveMount` (for example `/mnt/`) to force a mount root. `rim-mod-tool` applies the same conversion. Every build with a converted path prints a line such as `GameDir 'E:/dev/RimWorld/' is a Windows path; using '/e/dev/RimWorld/' (drive mount '/', exists: True)`; the mount root is also available as the `GameDirDriveMount` property (`/` or `/mnt/`).
 Without one, deploying is skipped silently. Opt out with `<Deploy>false</Deploy>`,
 `-p:Deploy=false`, or `rim-mod-tool build --no-deploy`.
 

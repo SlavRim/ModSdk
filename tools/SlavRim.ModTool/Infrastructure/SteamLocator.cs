@@ -28,7 +28,7 @@ public static class SteamLocator
 
     public static string? DetectVersion(string directory)
     {
-        var versionFile = Path.Combine(directory, "Version.txt");
+        var versionFile = Path.Combine(HostPath.Convert(directory), "Version.txt");
         if (!File.Exists(versionFile))
         {
             return null;

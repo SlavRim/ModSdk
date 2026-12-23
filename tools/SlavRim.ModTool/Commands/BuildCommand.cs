@@ -79,7 +79,7 @@ public static class BuildService
 
         if (settings.GameDir is not null)
         {
-            arguments.Add($"-p:GameDir={SteamLocator.EnsureTrailingSlash(settings.GameDir)}");
+            arguments.Add($"-p:GameDir={SteamLocator.EnsureTrailingSlash(HostPath.Convert(settings.GameDir))}");
         }
 
         if (settings.ModVersion is not null)
