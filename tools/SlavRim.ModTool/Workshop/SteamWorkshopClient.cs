@@ -81,12 +81,20 @@ public sealed class SteamWorkshopClient : IWorkshopClient
     {
         var handle = SteamUGC.StartItemUpdate(AppId, new PublishedFileId_t(update.PublishedFileId));
 
-        Require(SteamUGC.SetItemContent(handle, Path.GetFullPath(update.ContentDirectory)), "content folder");
+        if (update.ContentDirectory is not null)
+        {
+            Require(SteamUGC.SetItemContent(handle, Path.GetFullPath(update.ContentDirectory)), "content folder");
+        }
+
         if (update.PreviewFile is not null)
         {
             Require(SteamUGC.SetItemPreview(handle, Path.GetFullPath(update.PreviewFile)), "preview image");
         }
-        Require(SteamUGC.SetItemTags(handle, update.Tags.ToList()), "tags");
+
+        if (update.Tags is not null)
+        {
+            Require(SteamUGC.SetItemTags(handle, update.Tags.ToList()), "tags");
+        }
 
         if (update.Title is not null)
         {

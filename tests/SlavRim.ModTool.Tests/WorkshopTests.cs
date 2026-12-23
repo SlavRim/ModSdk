@@ -109,4 +109,106 @@ public class WorkshopTests
         Assert.Contains("different mod versions", PublishCommand.UnversionedReason(versions));
         Assert.Equal("(unversioned)", PublishCommand.CheckReleaseVersion(versions, force: true));
     }
+
+    private static Func<string, bool> Answer(bool answer, List<string> asked) => question =>
+    {
+        asked.Add(question);
+        return answer;
+    };
+
+    [Fact]
+    public void ChooseSync_AsksNothingWithoutSyncOrOnlySync()
+    {
+        var asked = new List<string>();
+        var request = PublishCommand.ChooseSync(new PublishCommand.Request(SyncPreview: true), "Preview.png", Answer(true, asked));
+
+        Assert.Empty(asked);
+        Assert.False(request.SyncMetadata);
+        Assert.True(request.SyncPreview);
+    }
+
+    [Fact]
+    public void ChooseSync_SyncAsksAboutEachNotChosen()
+    {
+        var asked = new List<string>();
+        var request = PublishCommand.ChooseSync(new PublishCommand.Request(AskToSync: true, SyncMetadata: true), "About/Preview.gif", Answer(true, asked));
+
+        Assert.Equal(["Replace the Workshop preview image with Preview.gif?"], asked);
+        Assert.True(request.SyncMetadata);
+        Assert.True(request.SyncPreview);
+        Assert.False(request.AskToSync);
+    }
+
+    [Fact]
+    public void ChooseSync_SkipsThePreviewQuestionWithoutAPreview()
+    {
+        var asked = new List<string>();
+        var request = PublishCommand.ChooseSync(new PublishCommand.Request(AskToSync: true), preview: null, Answer(false, asked));
+
+        Assert.Single(asked);
+        Assert.False(request.SyncMetadata);
+        Assert.False(request.SyncPreview);
+    }
+
+    [Fact]
+    public void ChooseSync_OnlySyncAsksUnlessAFlagSaysWhat()
+    {
+        var asked = new List<string>();
+        var request = PublishCommand.ChooseSync(new PublishCommand.Request(OnlySync: true), "Preview.png", Answer(true, asked));
+        Assert.Equal(2, asked.Count);
+        Assert.True(request.SyncMetadata && request.SyncPreview);
+
+        asked.Clear();
+        request = PublishCommand.ChooseSync(new PublishCommand.Request(OnlySync: true, SyncPreview: true), "Preview.png", Answer(true, asked));
+        Assert.Empty(asked);
+        Assert.False(request.SyncMetadata);
+        Assert.True(request.SyncPreview);
+    }
+
+    [Fact]
+    public void ChooseSync_NewItemsAreNotAsked()
+    {
+        var asked = new List<string>();
+        PublishCommand.ChooseSync(new PublishCommand.Request(Create: true, AskToSync: true), "Preview.png", Answer(true, asked));
+
+        Assert.Empty(asked);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void Settle_AsksThenKeepsThePreviewOnlyWhenSynced(bool answer, bool uploadsPreview)
+    {
+        var asked = new List<string>();
+        var prepared = new PublishCommand.Prepared(
+            null!, "dotnet", new PublishCommand.Request(AskToSync: true), null!,
+            new AboutMetadata("Mod", "", []), "", "About/Preview.png", 1, Answer(answer, asked));
+
+        var (request, preview) = prepared.Settle();
+
+        Assert.Equal(2, asked.Count);
+        Assert.Equal(answer, request.SyncMetadata);
+        Assert.Equal(uploadsPreview ? "About/Preview.png" : null, preview);
+    }
+
+    [Fact]
+    public void DryRun_ShowsContentAndTagsUnchangedForOnlySync()
+    {
+        using var client = new DryRunWorkshopClient();
+        var output = new StringWriter();
+        var previous = Console.Out;
+        Console.SetOut(output);
+        try
+        {
+            client.SubmitUpdate(new WorkshopUpdate(42, null, null, null, "", "Title", null, null), new Progress<WorkshopProgress>());
+        }
+        finally
+        {
+            Console.SetOut(previous);
+        }
+
+        Assert.Contains("content:     (unchanged)", output.ToString());
+        Assert.Contains("tags:        (unchanged)", output.ToString());
+        Assert.Contains("title:       Title", output.ToString());
+    }
 }

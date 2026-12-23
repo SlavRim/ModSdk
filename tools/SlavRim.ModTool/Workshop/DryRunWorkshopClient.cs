@@ -11,13 +11,14 @@ public sealed class DryRunWorkshopClient : IWorkshopClient
 
     public WorkshopResult SubmitUpdate(WorkshopUpdate update, IProgress<WorkshopProgress> progress)
     {
-        var files = Directory.EnumerateFiles(update.ContentDirectory, "*", SearchOption.AllDirectories).ToList();
+        var contentDirectory = update.ContentDirectory;
+        var files = contentDirectory is null ? [] : Directory.EnumerateFiles(contentDirectory, "*", SearchOption.AllDirectories).ToList();
         var bytes = files.Sum(file => new FileInfo(file).Length);
 
         Console.WriteLine($"[dry run] Would update Workshop item {(update.PublishedFileId == 0 ? "(new)" : update.PublishedFileId)}:");
-        Console.WriteLine($"  content:     {files.Count} files, {bytes:N0} bytes");
+        Console.WriteLine($"  content:     {(contentDirectory is null ? "(unchanged)" : $"{files.Count} files, {bytes:N0} bytes")}");
         Console.WriteLine($"  preview:     {update.PreviewFile ?? "(unchanged)"}");
-        Console.WriteLine($"  tags:        {string.Join(", ", update.Tags)}");
+        Console.WriteLine($"  tags:        {(update.Tags is null ? "(unchanged)" : string.Join(", ", update.Tags))}");
         Console.WriteLine($"  title:       {update.Title ?? "(unchanged)"}");
         Console.WriteLine($"  description: {(update.Description is null ? "(unchanged)" : $"{update.Description.Length} characters")}");
         Console.WriteLine($"  visibility:  {update.Visibility?.ToString() ?? "(unchanged)"}");
@@ -25,7 +26,7 @@ public sealed class DryRunWorkshopClient : IWorkshopClient
 
         foreach (var file in files.Order(StringComparer.Ordinal))
         {
-            Console.WriteLine($"    {Path.GetRelativePath(update.ContentDirectory, file).Replace('\\', '/')}");
+            Console.WriteLine($"    {Path.GetRelativePath(contentDirectory!, file).Replace('\\', '/')}");
         }
 
         if (!string.IsNullOrEmpty(update.Description))

@@ -110,6 +110,20 @@ public class CliTests
     }
 
     [Fact]
+    public void Publish_ParsesSyncAndOnlySync()
+    {
+        var result = Parse("publish --only-sync --sync");
+        Assert.Empty(result.Errors);
+        Assert.True(result.GetValue<bool>("--only-sync"));
+        Assert.True(result.GetValue<bool>("--sync"));
+
+        Assert.False(Parse("publish").GetValue<bool>("--only-sync"));
+        Assert.NotEmpty(Parse("version patch --only-sync").Errors);
+        // version always asks what to sync, so it has no --sync.
+        Assert.NotEmpty(Parse("version patch --publish --sync").Errors);
+    }
+
+    [Fact]
     public void Publish_ParsesVisibility()
     {
         var result = Parse("publish --visibility friendsonly --create");

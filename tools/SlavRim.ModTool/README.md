@@ -75,7 +75,11 @@ in to an account that owns RimWorld. The first run needs `--create`; it saves th
 item's id to `Assets/About/PublishedFileId.txt`. Later runs update that item. Use
 `--dry-run` to see what would be uploaded, and `--no-verify` to skip the `verify` checks
 and only build before publishing. It refuses a build that is not a release version (the
-built commit has no `vX.Y.Z` tag) unless `--force` is passed.
+built commit has no `vX.Y.Z` tag) unless `--force` is passed. `--sync` asks, right
+before the upload, whether to also update the item's title and description and its preview
+image; `version` always asks this when it publishes. `--only-sync` updates
+only those (and `--visibility`) on an already published item, without building or
+uploading the mod; it asks what to sync unless `--sync-metadata` or `--sync-preview` says.
 
 When `README.md` wraps part of itself in `<!-- DESCRIPTION:START -->` and
 `<!-- DESCRIPTION:END -->`, that Markdown becomes the mod description: `sync` writes it to

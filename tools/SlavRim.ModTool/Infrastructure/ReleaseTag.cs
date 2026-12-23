@@ -161,11 +161,16 @@ public static partial class ReleaseTag
     }
 
     /// <summary>Asks a yes/no question on the console; no is the default. Refuses when input is redirected.</summary>
-    public static bool AskOnConsole(string question)
+    public static bool AskOnConsole(string question) => AskOnConsole(question, "Pass --yes to answer yes.");
+
+    /// <inheritdoc cref="AskOnConsole(string)"/>
+    /// <param name="question">The question, answered with y or n.</param>
+    /// <param name="noTerminalHint">What to do instead, told when there is no terminal to ask on.</param>
+    public static bool AskOnConsole(string question, string noTerminalHint)
     {
         if (Console.IsInputRedirected)
         {
-            throw new ToolException($"No terminal to ask on: \"{question}\" Pass --yes to answer yes.");
+            throw new ToolException($"No terminal to ask on: \"{question}\" {noTerminalHint}");
         }
 
         Console.Write($"{question} [y/N] ");

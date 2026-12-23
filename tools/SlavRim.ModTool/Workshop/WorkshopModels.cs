@@ -11,12 +11,12 @@ public enum WorkshopVisibility
     Unlisted,
 }
 
-/// <summary>One Workshop item update. Null fields are left unchanged on Steam.</summary>
+/// <summary>One Workshop item update. Null fields are left unchanged on Steam, the content included.</summary>
 public sealed record WorkshopUpdate(
     ulong PublishedFileId,
-    string ContentDirectory,
+    string? ContentDirectory,
     string? PreviewFile,
-    IReadOnlyList<string> Tags,
+    IReadOnlyList<string>? Tags,
     string ChangeNote,
     string? Title,
     string? Description,

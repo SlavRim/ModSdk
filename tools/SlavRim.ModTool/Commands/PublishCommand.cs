@@ -37,6 +37,16 @@ public static class PublishCommand
         Description = "Also replace the item's preview image with About/Preview.gif or About/Preview.png. New items always get it when the file exists.",
     };
 
+    private static readonly Option<bool> Sync = new("--sync")
+    {
+        Description = "Ask whether to also sync the item's title and description and its preview image, for each not already chosen with --sync-metadata or --sync-preview.",
+    };
+
+    private static readonly Option<bool> OnlySync = new("--only-sync")
+    {
+        Description = "Update only the existing item's page, without building or uploading the mod: its title, description and tags (--sync-metadata), preview image (--sync-preview) and visibility (--visibility). Without --sync-metadata or --sync-preview it asks about each.",
+    };
+
     private static readonly Option<WorkshopVisibility?> Visibility = new("--visibility")
     {
         Description = "Set the item's visibility. New items default to Private so they can be checked before going public; existing items keep theirs.",
@@ -64,7 +74,7 @@ public static class PublishCommand
 
     public static Command Create() =>
         new Command("publish", "Build every game version in release, verify the result (unless --no-verify), and upload it to the mod's Steam Workshop item. Needs the Steam client running and logged in to an account that owns RimWorld.")
-            .With(ChangeNote, ChangeNoteFile, CreateItem, SyncMetadata, SyncPreview, Visibility, NoBuild, NoVerify, DryRun, Force, CommonOptions.AllowExperimental, CommonOptions.Dotnet)
+            .With(ChangeNote, ChangeNoteFile, CreateItem, SyncMetadata, SyncPreview, Sync, OnlySync, Visibility, NoBuild, NoVerify, DryRun, Force, CommonOptions.AllowExperimental, CommonOptions.Dotnet)
             .WithAction(result =>
             {
                 var request = ReadRequest(result) with
@@ -73,11 +83,13 @@ public static class PublishCommand
                     Verify = !result.GetValue(NoVerify),
                     DryRun = result.GetValue(DryRun),
                     Force = result.GetValue(Force),
+                    OnlySync = result.GetValue(OnlySync),
                 };
                 return Run(Prepare(CommonOptions.Repo(result), CommonOptions.DotnetPath(result), request));
             });
 
     /// <summary>The options that say what to upload and how, shared with <c>version --publish</c>.</summary>
+    /// <remarks>Not --sync: <c>version</c> always asks what to sync when it can.</remarks>
     internal static readonly Option[] WorkshopOptions = [ChangeNote, ChangeNoteFile, CreateItem, SyncMetadata, SyncPreview, Visibility];
 
     /// <summary>What to publish and how.</summary>
@@ -86,12 +98,14 @@ public static class PublishCommand
         bool Create = false,
         bool SyncMetadata = false,
         bool SyncPreview = false,
+        bool AskToSync = false,
         WorkshopVisibility? Visibility = null,
         bool Build = true,
         bool Verify = true,
         bool DryRun = false,
         bool Force = false,
-        bool AllowExperimental = false);
+        bool AllowExperimental = false,
+        bool OnlySync = false);
 
     /// <summary>A publish whose inputs have been checked: ready to build, verify, and upload.</summary>
     public sealed record Prepared(
@@ -102,7 +116,19 @@ public static class PublishCommand
         AboutMetadata About,
         string Description,
         string? Preview,
-        ulong? PublishedFileId);
+        ulong? PublishedFileId,
+        Func<string, bool> Ask)
+    {
+        /// <summary>
+        /// Asks what to sync (<see cref="ChooseSync"/>) and returns the settled request with the preview to upload
+        /// from About/, or null to keep the item's current one. Run once every check has passed, just before uploading.
+        /// </summary>
+        internal (Request Request, string? Preview) Settle()
+        {
+            var request = ChooseSync(Request, Preview, Ask);
+            return (request, request.Create || request.SyncPreview ? Preview : null);
+        }
+    }
 
     /// <summary>Reads the <see cref="WorkshopOptions"/> and --allow-experimental; the build options keep their defaults.</summary>
     internal static Request ReadRequest(ParseResult result) => new(
@@ -110,19 +136,33 @@ public static class PublishCommand
         Create: result.GetValue(CreateItem),
         SyncMetadata: result.GetValue(SyncMetadata),
         SyncPreview: result.GetValue(SyncPreview),
+        AskToSync: result.GetResult(Sync) is not null && result.GetValue(Sync),
         Visibility: result.GetValue(Visibility),
         AllowExperimental: result.GetValue(CommonOptions.AllowExperimental));
 
     /// <summary>
     /// Checks everything that can be checked without building or contacting Steam: generated files in sync,
-    /// About.xml metadata within the Workshop's limits, and a Workshop item to update (or --create). Changes nothing.
+    /// About.xml metadata within the Workshop's limits, and a Workshop item to update (or --create). Changes nothing
+    /// and asks nothing: what --sync asks is asked by <see cref="Run"/> right before uploading.
     /// </summary>
-    public static Prepared Prepare(RepoLayout repo, string dotnet, Request request)
+    /// <param name="ask">Asks the --sync questions; defaults to asking on the console.</param>
+    public static Prepared Prepare(RepoLayout repo, string dotnet, Request request, Func<string, bool>? ask = null)
     {
+        if (request.OnlySync && request.Create)
+        {
+            throw new ToolException("--only-sync updates an existing Workshop item; publish it with --create first.");
+        }
+
+        if (request.OnlySync && request.ChangeNote.Length > 0)
+        {
+            throw new ToolException("--only-sync uploads no new version, so it takes no change note.");
+        }
+
         var table = VersionTableStore.Load(repo.VersionsFile);
         table.Validate();
 
-        if (SyncCommand.Run(repo, check: true) != 0)
+        // Only the uploaded build depends on the generated files.
+        if (!request.OnlySync && SyncCommand.Run(repo, check: true) != 0)
         {
             throw new ToolException("Generated version files are out of date. Run rim-mod-tool sync, commit, and publish again.");
         }
@@ -132,9 +172,6 @@ public static class PublishCommand
         var description = WorkshopDescription(repo, about);
         var preview = SteamWorkshop.FindPreview(properties.AboutDir);
         var publishedFileId = PublishedFileIdFile.Read(properties.AboutDir);
-        var syncPreview = (request.Create || request.SyncPreview) && preview is not null;
-
-        ValidateMetadata(about, description, syncPreview ? preview : null);
 
         if (publishedFileId is null && !request.Create)
         {
@@ -148,16 +185,52 @@ public static class PublishCommand
             throw new ToolException($"The mod is already published as Workshop item {publishedFileId}; drop --create to update it.");
         }
 
-        return new Prepared(repo, dotnet, request, properties, about, description, syncPreview ? preview : null, publishedFileId);
+        // Checked now whenever the preview may be uploaded, so a yes to --sync cannot fail after the build.
+        var mayUploadPreview = request.Create || request.SyncPreview || AsksToSync(request);
+        ValidateMetadata(about, description, mayUploadPreview ? preview : null);
+
+        return new Prepared(repo, dotnet, request, properties, about, description, preview, publishedFileId,
+            ask ?? (question => ReleaseTag.AskOnConsole(question, "Pass --sync-metadata and/or --sync-preview instead of asking.")));
     }
 
-    /// <summary>Builds, verifies, stages, and uploads a prepared publish.</summary>
+    /// <summary>
+    /// Settles what to sync. New items always get their metadata and preview, so nothing is asked. Otherwise
+    /// --sync, or --only-sync with neither --sync-metadata nor --sync-preview, asks about each one not already chosen
+    /// (the preview only when <paramref name="preview"/> exists). The result never asks again.
+    /// </summary>
+    internal static Request ChooseSync(Request request, string? preview, Func<string, bool> ask)
+    {
+        if (!AsksToSync(request))
+        {
+            return request with { AskToSync = false };
+        }
+
+        var syncMetadata = request.SyncMetadata
+            || ask("Sync the Workshop title, description and tags with About.xml and README.md?");
+        var syncPreview = request.SyncPreview
+            || (preview is not null && ask($"Replace the Workshop preview image with {Path.GetFileName(preview)}?"));
+        return request with { SyncMetadata = syncMetadata, SyncPreview = syncPreview, AskToSync = false };
+    }
+
+    /// <summary>Whether <see cref="ChooseSync"/> asks anything for <paramref name="request"/>.</summary>
+    private static bool AsksToSync(Request request) =>
+        !request.Create && (request.AskToSync || (request.OnlySync && !request.SyncMetadata && !request.SyncPreview));
+
+    /// <summary>
+    /// Builds, verifies, stages, and uploads a prepared publish. The --sync questions are asked once all of that
+    /// has passed, right before the upload.
+    /// </summary>
     public static int Run(Prepared prepared)
     {
-        var (repo, dotnet, request, properties, about, description, preview, publishedFileId) = prepared;
+        var (repo, dotnet, request, properties, about, description, _, publishedFileId, _) = prepared;
         var table = VersionTableStore.Load(repo.VersionsFile);
         var dryRun = request.DryRun;
         var allowExperimental = request.AllowExperimental;
+
+        if (request.OnlySync)
+        {
+            return RunOnlySync(prepared, table);
+        }
 
         if (!request.Verify)
         {
@@ -185,6 +258,9 @@ public static class PublishCommand
             var modVersion = CheckReleaseVersion(staged.ModVersions, request.Force);
             Console.WriteLine();
             Console.WriteLine($"Staged {properties.ModName} {modVersion} ({string.Join(", ", staged.Included)}) for upload.");
+
+            string? preview;
+            (request, preview) = prepared.Settle();
 
             using IWorkshopClient client = dryRun ? new DryRunWorkshopClient() : SteamWorkshopClient.Connect();
 
@@ -246,6 +322,56 @@ public static class PublishCommand
                 Directory.Delete(stageRoot, recursive: true);
             }
         }
+    }
+
+    /// <summary>--only-sync: updates the item's page (metadata, preview, visibility) and leaves its content as it is.</summary>
+    private static int RunOnlySync(Prepared prepared, VersionTable table)
+    {
+        var (request, preview) = prepared.Settle();
+        var (_, _, _, properties, about, description, _, publishedFileId, _) = prepared;
+        var id = publishedFileId!.Value;
+
+        if (!request.SyncMetadata && preview is null && request.Visibility is null)
+        {
+            Console.WriteLine("Nothing to sync: the Workshop item was left as it is.");
+            return 0;
+        }
+
+        // Steam uploads the preview from where it is; the mod content is left out entirely.
+        var update = new WorkshopUpdate(
+            id,
+            ContentDirectory: null,
+            preview,
+            request.SyncMetadata ? Tags(about, table) : null,
+            ChangeNote: string.Empty,
+            request.SyncMetadata ? about.Name : null,
+            request.SyncMetadata ? description : null,
+            request.Visibility);
+
+        using IWorkshopClient client = request.DryRun ? new DryRunWorkshopClient() : SteamWorkshopClient.Connect();
+        var outcome = client.SubmitUpdate(update, new Progress());
+        Console.WriteLine();
+
+        if (request.DryRun)
+        {
+            Console.WriteLine("Dry run: nothing was sent to Steam.");
+            return 0;
+        }
+
+        var synced = new[]
+        {
+            request.SyncMetadata ? "title, description and tags" : null,
+            preview is not null ? "preview image" : null,
+            request.Visibility is { } visibility ? $"visibility ({visibility})" : null,
+        }.OfType<string>();
+        Console.WriteLine($"Synced the {string.Join(", ", synced)} of {properties.ModName} at {SteamWorkshop.ItemUrl(id)} without uploading the mod.");
+
+        if (outcome.NeedsLegalAgreement)
+        {
+            Console.WriteLine($"warning: accept the Steam Workshop legal agreement ({SteamWorkshop.LegalAgreementUrl}) or the item stays hidden.");
+        }
+
+        return 0;
     }
 
     /// <summary>

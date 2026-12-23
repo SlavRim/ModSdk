@@ -49,6 +49,33 @@ RimWorld's Workshop browser filters on). It keeps:
 - the preview image, unless `--sync-preview` is passed;
 - the visibility, unless `--visibility Public|FriendsOnly|Private|Unlisted` is passed.
 
+`--sync` asks whether to sync the title and description and whether to replace the
+preview image (only when there is one), instead of passing `--sync-metadata` and
+`--sync-preview`. It asks once the build is verified and staged, right before the upload. 
+The metadata and preview limits are still checked up front. 
+An option already given is not asked about. New items always get both, 
+so `--create` asks nothing. Without a terminal it refuses: pass the options instead.
+
+```powershell
+rim-mod-tool publish --sync --change-note "Fix a crash when loading saves"
+```
+
+## Updating only the Workshop page
+
+`--only-sync` updates the page of an already published item without building, verifying
+or uploading the mod: its title, description and tags (`--sync-metadata`), its preview
+image (`--sync-preview`) and its visibility (`--visibility`). With neither
+`--sync-metadata` nor `--sync-preview` it asks about each, as `--sync` does; with one of
+them it does just that. It takes no change note and cannot be combined with `--create`,
+and the build options (`--no-build`, `--no-verify`, `--force`) do not apply. `--dry-run`
+prints what would be sent. When nothing is chosen, nothing is sent.
+
+```powershell
+rim-mod-tool publish --only-sync                  # asks what to sync
+rim-mod-tool publish --only-sync --sync-preview   # only the preview image
+rim-mod-tool publish --only-sync --visibility Public
+```
+
 To release and publish in one step, tag with `version`. It verifies (building at the new
 version), tags and pushes. Then, once every check has passed and the tag is on the remote,
 it asks whether to publish that version when the mod has a Workshop item
@@ -59,6 +86,11 @@ and you run `publish` from the tagged commit once it is fixed. The working tree 
 clean: with uncommitted changes `--publish` refuses to start, and the question is not
 asked. `--yes` does not answer this question, and without a terminal nothing is asked, so
 scripts publish only with `--publish`.
+
+When `version` publishes, it always asks the `--sync` questions right before the upload,
+so a release can update the Workshop page as well. `--sync-metadata` and `--sync-preview`
+answer them up front; with `--yes` or without a terminal nothing is asked and only those
+options decide.
 
 A mod that has never been published has no `PublishedFileId.txt`, so `version` does not ask.
 Publish it once by hand first (`rim-mod-tool publish --create`, which saves the new item's

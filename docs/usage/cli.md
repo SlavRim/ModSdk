@@ -24,7 +24,7 @@ verify [--version 1.7] [-c Release|Debug] [--no-build] [--no-deploy] [--allow-ex
 matrix [--github-output]
 package [--build] [--artifacts PATH] [--output FILE] [--allow-missing] [--allow-experimental] [--dotnet PATH]
 publish [--change-note TEXT | --change-note-file FILE] [--create] [--sync-metadata]
-        [--sync-preview] [--visibility Public|FriendsOnly|Private|Unlisted] [--no-build] [--no-verify] [--dry-run]
+        [--sync-preview] [--sync] [--only-sync] [--visibility Public|FriendsOnly|Private|Unlisted] [--no-build] [--no-verify] [--dry-run]
         [--force] [--allow-experimental] [--dotnet PATH]
 version X.Y.Z|major|minor|patch [--remote NAME] [--no-push] [--yes|-y] [--no-verify] [--allow-experimental] [--dotnet PATH]
         [--publish [--change-note TEXT|--change-note-file FILE] [--create] [--sync-metadata] [--sync-preview] [--visibility ...]]
@@ -68,7 +68,9 @@ has no `About/PublishedFileId.txt` and is not asked about: publish it once by ha
 (`publish --create`), or pass `--create` to `version`. Publishing uploads that build once the tag is pushed, without
 building or verifying again (with `--no-verify`, it builds the tagged commit first). Since
 that build is of the working tree, `--publish` refuses uncommitted changes. It takes `publish`'s Workshop options (`--change-note`, `--change-note-file`,
-`--create`, `--sync-metadata`, `--sync-preview`, `--visibility`), which are errors when it
+`--create`, `--sync-metadata`, `--sync-preview`, `--visibility`), and right before
+uploading asks, as `publish --sync` does, whether to sync the title, description and
+preview (not with `--yes` or without a terminal). The options are errors when it
 neither publishes with `--publish` nor asks. Those inputs (generated files, About.xml limits, the Workshop item id or
 `--create`) are checked before anything is tagged with `--publish`, and after a yes to the
 question otherwise, when the tag is already pushed. If they or the upload fail then, the tag
