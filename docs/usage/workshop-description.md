@@ -39,6 +39,49 @@ Adds **better** guns. See the [wiki](https://example.com/wiki).
 **Without the markers nothing changes.** `sync` leaves `About.xml`'s `<description>` as
 you wrote it, and `publish` uploads that text unconverted.
 
+## Starting from the Steam page
+
+If the mod's Steam page already has a description worth keeping, take it into the README
+instead of rewriting it:
+
+```text
+rim-mod-tool pull-description
+```
+
+It reads the description of the Workshop item in `About/PublishedFileId.txt` (`--id` names
+another item; the Steam client must be running), converts it from Steam BBCode to Markdown
+and writes it between the `DESCRIPTION` markers, replacing what is there. A README without
+markers gets them under its title. Then `sync` copies it to `About.xml`, and `publish
+--sync-metadata` uploads it again converted to BBCode. `--print` shows the Markdown without
+touching the README, and `--from-file FILE` converts BBCode from a file (such as text copied
+from the Workshop page's edit form) without Steam.
+
+The command converts the result back to BBCode and says whether it matches the page (spacing next to headings, lists and rules aside). If
+not, `publish --sync-metadata` would change the page a little; check with `publish --dry-run
+--only-sync --sync-metadata`, or run `rim-mod-tool ignore description` to leave the page alone.
+
+| Steam BBCode | Markdown |
+|---|---|
+| `[h1]`, `[h2]`, `[h3]` | `#`, `##`, `###` |
+| `[b]`, `[i]`, `[strike]` (or `[s]`) | `**bold**`, `*italic*`, `~~strike~~` |
+| `[url=…]text[/url]`, `[url]…[/url]` | `[text](…)`, `<…>` |
+| `[img]…[/img]` | `![](…)` |
+| `[list]` / `[olist]` with `[*]` | `- item` / `1. item`, nested lists indented |
+| `[quote]`, `[quote=Name]` | `> quote`, with `**Name** wrote:` first |
+| `[code]` | A fenced code block |
+| `[noparse]` | A code span |
+| `[hr]` | `---` |
+| `[table]`, `[tr]`, `[th]`, `[td]` | A pipe table (an empty header row when there is no `[th]`) |
+| `[previewyoutube=ID]` | A link to the video (warning) |
+| `[u]` | `<u>text</u>` (see [HTML for what Markdown lacks](#html-for-what-markdown-lacks)) |
+| `[spoiler]` | A `<details>` block (same) |
+| `[img=URL]`, with or without `[/img]` | `![](URL)`, like `[img]URL[/img]` |
+
+Steam keeps every line break, so each one becomes a Markdown hard break (a trailing `\`).
+No-break spaces that indent a line are written as `&nbsp;`.
+Characters Markdown would read as formatting (`*`, `[`, a line starting with `#`, …) are
+escaped. Unknown or unmatched `[tags]` are kept as text.
+
 ## What each command does
 
 - **`rim-mod-tool sync`** converts the section to Unity rich text and writes it to
@@ -114,6 +157,32 @@ you wrote it, and `publish` uploads that text unconverted.
 - `[` and `]` in link and image URLs are percent-encoded (`%5B`, `%5D`) so they cannot
   end the `[url=…]` tag early.
 
+## HTML for what Markdown lacks
+
+Underline and spoilers have no Markdown syntax, so the README writes them as HTML. GitHub
+shows both, and the conversion reads them back, so `pull-description` and `publish` agree:
+
+````markdown
+Some <u>underlined</u> text.
+
+<details>
+<summary>Spoiler</summary>
+
+Hidden **Markdown** text.
+
+</details>
+````
+
+| README | Steam (Workshop) | In-game (`About.xml`) |
+|---|---|---|
+| `<u>text</u>` (or `<ins>`) | `[u]text[/u]` | `text` |
+| `<details>` … `</details>` | `[spoiler]…[/spoiler]` | The content, not hidden |
+
+- Leave a blank line after `<summary>` and before `</details>` so the content is Markdown.
+  Without blank lines, everything between `<details>` and `</details>` is also read as Markdown.
+- Steam has no spoiler title, so the `<summary>` text is only for readers of the README.
+- A spoiler is a block: one in the middle of a sentence ends the paragraph.
+
 ## Not supported
 
 | Markdown | What happens | Warning |
@@ -122,9 +191,9 @@ you wrote it, and `publish` uploads that text unconverted.
 | Link to an anchor (`[below](#usage)`) | Only the text is kept | No |
 | Link with another scheme (`mailto:`, `steam://`, …) | Only the text is kept | Yes (Steam) |
 | Image with a relative path (`![shot](images/shot.png)`) | Left out | Yes (Steam) |
-| Raw HTML blocks (`<p align="center">`, `<details>`, `<div>`, …) | The HTML is left out. Markdown separated from the tags by blank lines (as inside a `<details>`) is still converted | Yes |
+| Raw HTML blocks (`<p align="center">`, `<div>`, …) | The HTML is left out. Markdown separated from the tags by blank lines (as inside a `<details>`) is still converted | Yes |
 | HTML comments (`<!-- … -->`) | Left out | No |
-| Inline HTML tags other than `<br>` (`<kbd>`, `<sub>`, `<span>`, …) | The tag is dropped, the text inside it is kept | No |
+| Inline HTML tags other than `<br>` and `<u>` (`<kbd>`, `<sub>`, `<span>`, …) | The tag is dropped, the text inside it is kept | No |
 | Task lists (`- [ ] todo`) | A normal list item showing a literal `[ ]` | No |
 | Footnotes, definition lists, abbreviations | Shown as plain text | No |
 | Emoji shortcodes (`:smile:`) | Shown as written; Unicode emoji work | No |
@@ -133,8 +202,7 @@ you wrote it, and `publish` uploads that text unconverted.
 | Alerts (`> [!NOTE]`) | A normal quote starting with `[!NOTE]` | No |
 | Image size or alignment | Not expressible in Markdown; use an image already sized for Steam | — |
 
-Steam BBCode features with no Markdown equivalent (`[u]`, `[spoiler]`,
-`[previewyoutube]`) cannot be produced.
+Steam BBCode `[previewyoutube]` has no Markdown equivalent and cannot be produced.
 
 Links and images must use absolute `http://` or `https://` URLs to survive the
 conversion. For an image in your repository, link to its raw URL, for example

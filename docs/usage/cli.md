@@ -13,6 +13,7 @@ with every command):
 sync [--check] [--force]
 ignore FILE... [--remove|-r]
 include FILE...
+pull-description [--id ID | --from-file FILE] [--print]
 update [--check] [--no-restore] [--package-version VERSION] [--dotnet PATH]
 add-version --version 1.8 --ref-package 1.8.5033 [--target-framework TFM] [--executable FILE]
             [--managed-subdir PATH] [--local-refs-supported] [--experimental] [--make-default]

@@ -37,6 +37,7 @@ command's options. Unknown options are errors.
 sync            regenerate files derived from versions.json and the project
 ignore          keep ExampleMod workflows (sdk-update, build) or AGENTS.md from being replaced by sync
 include         add the ExampleMod workflows or AGENTS.md a mod lacks, which sync then keeps current
+pull-description  read the Steam Workshop description, convert it to Markdown and put it in README.md
 add-version     add a game version to versions.json
 update          pin the latest SlavRim.ModSdk and SlavRim.ModTool
 setup           switch the project to the mod SDK; pin missing SDK/tool versions; detect RimWorld installs; write LocalPaths.props and launch profiles

@@ -62,6 +62,47 @@ public static partial class ReadmeDescription
         return string.Join("\n\n", sections);
     }
 
+    /// <summary>
+    /// <paramref name="readme"/> with <paramref name="markdown"/> as its description: it replaces the first marked
+    /// section (any further ones are removed), or, when the README has none, is added in markers under the title.
+    /// </summary>
+    public static string Replace(string readme, string markdown)
+    {
+        var text = XmlIo.Normalize(readme);
+        _ = Extract(text); // Throws when the markers do not pair up.
+        var block = $"{StartMarker}\n{markdown.Trim('\n')}\n{EndMarker}";
+
+        var start = text.IndexOf(StartMarker, StringComparison.Ordinal);
+        if (start < 0)
+        {
+            var title = Title().Match(text);
+            var result = title.Success
+                ? $"{text[..(title.Index + title.Length)]}\n\n{block}\n\n{text[(title.Index + title.Length)..].TrimStart('\n')}"
+                : $"{block}\n\n{text}";
+            return result.TrimEnd('\n') + "\n";
+        }
+
+        var builder = new StringBuilder();
+        var position = 0;
+        var first = true;
+        while (start >= 0)
+        {
+            var end = text.IndexOf(EndMarker, start, StringComparison.Ordinal) + EndMarker.Length;
+            builder.Append(text, position, start - position);
+            if (first)
+            {
+                builder.Append(block);
+            }
+
+            first = false;
+            position = end;
+            start = text.IndexOf(StartMarker, position, StringComparison.Ordinal);
+        }
+
+        builder.Append(text, position, text.Length - position);
+        return ExtraBlankLines().Replace(builder.ToString(), "\n\n");
+    }
+
     /// <summary>Steam Workshop BBCode. Warnings list what could not be carried over (relative links, raw HTML).</summary>
     public static string ToSteam(string markdown, out IReadOnlyList<string> warnings)
     {
@@ -93,11 +134,45 @@ public static partial class ReadmeDescription
         /// </summary>
         protected string Blocks(ContainerBlock container, bool topLevel = false)
         {
+            var blocks = container.ToList();
+            var index = 0;
+            return Sequence(blocks, ref index, topLevel, inDetails: false);
+        }
+
+        /// <summary>
+        /// The blocks from <paramref name="index"/> on. A <c>&lt;details&gt;</c> HTML block opens a spoiler holding the blocks up to
+        /// the block with <c>&lt;/details&gt;</c>, which is how Markdown shows what Steam hides in [spoiler].
+        /// </summary>
+        private string Sequence(List<Block> blocks, ref int index, bool topLevel, bool inDetails)
+        {
             var builder = new StringBuilder();
             Block? previous = null;
-            foreach (var block in container)
+            while (index < blocks.Count)
             {
-                var text = Block(block);
+                var block = blocks[index++];
+                string text;
+                if (block is HtmlBlock { Type: not HtmlBlockType.Comment } html && HtmlText(html) is var source && DetailsClose().IsMatch(source))
+                {
+                    if (inDetails)
+                    {
+                        return builder.ToString();
+                    }
+
+                    Warnings.Add("a closing </details> without an opening one is left out");
+                    continue;
+                }
+
+                if (block is HtmlBlock { Type: not HtmlBlockType.Comment } open && DetailsOpen().Match(HtmlText(open)) is { Success: true } details)
+                {
+                    text = details.Groups[1].Success
+                        ? Spoiler(Blocks(Markdig.Markdown.Parse(details.Groups[1].Value, Pipeline), topLevel: true))
+                        : Spoiler(Sequence(blocks, ref index, topLevel: true, inDetails: true));
+                }
+                else
+                {
+                    text = Block(block);
+                }
+
                 if (text.Length == 0)
                 {
                     continue;
@@ -114,6 +189,8 @@ public static partial class ReadmeDescription
 
             return builder.ToString();
         }
+
+        private static string HtmlText(HtmlBlock html) => html.Lines.ToString().Trim();
 
         private string Block(Block block) => block switch
         {
@@ -191,10 +268,21 @@ public static partial class ReadmeDescription
             LinkInline { IsImage: true } image => Image(image.Url ?? string.Empty, PlainText(image)),
             LinkInline link => Link(link.Url ?? string.Empty, Inlines(link)),
             EmphasisInline emphasis => Emphasis(emphasis.DelimiterChar, emphasis.DelimiterCount, Inlines(emphasis)),
-            HtmlInline html => LineBreakTag().IsMatch(html.Tag) ? "\n" : string.Empty,
+            HtmlInline html => HtmlTag(html.Tag),
             ContainerInline container => Inlines(container),
             _ => string.Empty,
         };
+
+        /// <summary>Inline HTML: &lt;br&gt; is a line break and &lt;u&gt; underlines; other tags are dropped, their text kept.</summary>
+        private string HtmlTag(string tag)
+        {
+            if (LineBreakTag().IsMatch(tag))
+            {
+                return "\n";
+            }
+
+            return UnderlineTag().Match(tag) is { Success: true } match ? Underline(match.Groups[1].Length == 0) : string.Empty;
+        }
 
         private string Emphasis(char delimiter, int count, string content) => content.Length == 0
             ? content
@@ -243,6 +331,8 @@ public static partial class ReadmeDescription
         protected abstract string Bold(string content);
         protected abstract string Italic(string content);
         protected abstract string Strike(string content);
+        protected abstract string Underline(bool open);
+        protected abstract string Spoiler(string content);
     }
 
     /// <summary>
@@ -322,6 +412,8 @@ public static partial class ReadmeDescription
         protected override string Bold(string content) => $"[b]{content}[/b]";
         protected override string Italic(string content) => $"[i]{content}[/i]";
         protected override string Strike(string content) => $"[strike]{content}[/strike]";
+        protected override string Underline(bool open) => open ? "[u]" : "[/u]";
+        protected override string Spoiler(string content) => content.Length == 0 ? string.Empty : $"[spoiler]{content}[/spoiler]";
 
         /// <summary>Text that Steam would read as a tag, such as [b] or [/url], is shown literally.</summary>
         private static string NoParse(string text) => SteamTag().IsMatch(text) ? $"[noparse]{text}[/noparse]" : text;
@@ -381,10 +473,27 @@ public static partial class ReadmeDescription
         protected override string Bold(string content) => $"<b>{content}</b>";
         protected override string Italic(string content) => $"<i>{content}</i>";
         protected override string Strike(string content) => content;
+
+        // Unity's rich text has neither: the underlined text is shown plain, and a spoiler is not hidden.
+        protected override string Underline(bool open) => string.Empty;
+        protected override string Spoiler(string content) => content;
     }
+
+    [GeneratedRegex(@"^# .*$", RegexOptions.Multiline)]
+    private static partial Regex Title();
 
     [GeneratedRegex(@"\n{3,}")]
     private static partial Regex ExtraBlankLines();
+
+    [GeneratedRegex(@"^<(/?)(?:u|ins)\s*>$", RegexOptions.IgnoreCase)]
+    private static partial Regex UnderlineTag();
+
+    /// <summary>&lt;details&gt; with an optional &lt;summary&gt;; group 1 is the content when the whole spoiler is in the one block.</summary>
+    [GeneratedRegex(@"^<details(?:\s[^>]*)?>\s*(?:<summary(?:\s[^>]*)?>.*?</summary>\s*)?(?:(.*?)\s*</details>)?$", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex DetailsOpen();
+
+    [GeneratedRegex(@"^</details\s*>$", RegexOptions.IgnoreCase)]
+    private static partial Regex DetailsClose();
 
     [GeneratedRegex(@"^<br\s*/?>$", RegexOptions.IgnoreCase)]
     private static partial Regex LineBreakTag();
