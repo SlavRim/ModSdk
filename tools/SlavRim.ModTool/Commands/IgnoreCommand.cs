@@ -10,7 +10,7 @@ public static class IgnoreCommand
 {
     private static readonly Argument<string[]> Files = new("file")
     {
-        Description = $"The files to keep as they are: {string.Join(", ", ExampleModSync.Names)} (workflows is every workflow).",
+        Description = $"The files to keep as they are: {string.Join(", ", ExampleModSync.Names)} (workflows is every workflow), or description to never update the Workshop description on publish.",
         Arity = ArgumentArity.OneOrMore,
     };
 
@@ -28,36 +28,51 @@ public static class IgnoreCommand
     public static int Run(RepoLayout repo, IReadOnlyList<string> files, bool remove = false)
     {
         // Resolve every name first, so a typo changes nothing.
-        var resolved = ExampleModSync.Resolve(files);
+        var description = files.Where(file => string.Equals(file.Trim(), "description", StringComparison.OrdinalIgnoreCase)).ToList();
+        var resolved = ExampleModSync.Resolve(files.Except(description));
+
+        if (description.Count > 0)
+        {
+            Apply(repo, PublishCommand.DescriptionIgnoreFile, remove,
+                "publish leaves the Workshop description of an existing item as it is",
+                "publish updates the Workshop description again",
+                "Commit it so every publisher skips it too.");
+        }
 
         foreach (var file in resolved)
         {
-            var name = ExampleModSync.IgnoreFileName(file);
-            var path = Path.Combine(repo.Root, name);
             var relative = ExampleModSync.RelativePath(file);
-            if (remove)
-            {
-                if (File.Exists(path))
-                {
-                    File.Delete(path);
-                    Console.WriteLine($"Deleted {name}: sync updates {relative} again.");
-                }
-                else
-                {
-                    Console.WriteLine($"{name} does not exist: sync already updates {relative}.");
-                }
-            }
-            else if (File.Exists(path))
-            {
-                Console.WriteLine($"{name} already exists: sync keeps {relative} as it is.");
-            }
-            else
-            {
-                File.WriteAllText(path, "");
-                Console.WriteLine($"Created {name}: sync keeps {relative} as it is. Commit it so the sdk-update job does too.");
-            }
+            Apply(repo, ExampleModSync.IgnoreFileName(file), remove,
+                $"sync keeps {relative} as it is", $"sync updates {relative} again",
+                "Commit it so the sdk-update job does too.");
         }
 
         return 0;
+    }
+
+    private static void Apply(RepoLayout repo, string name, bool remove, string whenPresent, string whenAbsent, string advice)
+    {
+        var path = Path.Combine(repo.Root, name);
+        if (remove)
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+                Console.WriteLine($"Deleted {name}: {whenAbsent}.");
+            }
+            else
+            {
+                Console.WriteLine($"{name} does not exist: {whenAbsent.Replace(" again", "", StringComparison.Ordinal)}.");
+            }
+        }
+        else if (File.Exists(path))
+        {
+            Console.WriteLine($"{name} already exists: {whenPresent}.");
+        }
+        else
+        {
+            File.WriteAllText(path, "");
+            Console.WriteLine($"Created {name}: {whenPresent}. {advice}");
+        }
     }
 }

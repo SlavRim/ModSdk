@@ -88,6 +88,12 @@ public static class PublishCommand
                 return Run(Prepare(CommonOptions.Repo(result), CommonOptions.DotnetPath(result), request));
             });
 
+    /// <summary>
+    /// The file in the mod root that keeps publish from ever updating an existing item's description, for pages
+    /// whose description is large and custom-made on Steam. New items still get one.
+    /// </summary>
+    public const string DescriptionIgnoreFile = "description.ignore";
+
     /// <summary>The options that say what to upload and how, shared with <c>version --publish</c>.</summary>
     /// <remarks>Not --sync: <c>version</c> always asks what to sync when it can.</remarks>
     internal static readonly Option[] WorkshopOptions = [ChangeNote, ChangeNoteFile, CreateItem, SyncMetadata, SyncPreview, Visibility];
@@ -119,6 +125,12 @@ public static class PublishCommand
         ulong? PublishedFileId,
         Func<string, bool> Ask)
     {
+        /// <summary>
+        /// Whether the item's description is left alone: <see cref="DescriptionIgnoreFile"/> exists and the item is not new.
+        /// <see cref="Description"/> is then empty and never sent or checked.
+        /// </summary>
+        public bool IgnoreDescription { get; init; }
+
         /// <summary>
         /// Asks what to sync (<see cref="ChooseSync"/>) and returns the settled request with the preview to upload
         /// from About/, or null to keep the item's current one. Run once every check has passed, just before uploading.
@@ -169,7 +181,8 @@ public static class PublishCommand
 
         var properties = repo.Properties(dotnet);
         var about = AboutMetadata.Load(Path.Combine(properties.AboutDir, "About.xml"));
-        var description = WorkshopDescription(repo, about);
+        var ignoreDescription = !request.Create && File.Exists(Path.Combine(repo.Root, DescriptionIgnoreFile));
+        var description = ignoreDescription ? string.Empty : WorkshopDescription(repo, about);
         var preview = SteamWorkshop.FindPreview(properties.AboutDir);
         var publishedFileId = PublishedFileIdFile.Read(properties.AboutDir);
 
@@ -190,7 +203,10 @@ public static class PublishCommand
         ValidateMetadata(about, description, mayUploadPreview ? preview : null);
 
         return new Prepared(repo, dotnet, request, properties, about, description, preview, publishedFileId,
-            ask ?? (question => ReleaseTag.AskOnConsole(question, "Pass --sync-metadata and/or --sync-preview instead of asking.")));
+            ask ?? (question => ReleaseTag.AskOnConsole(question, "Pass --sync-metadata and/or --sync-preview instead of asking.")))
+        {
+            IgnoreDescription = ignoreDescription,
+        };
     }
 
     /// <summary>
@@ -289,7 +305,7 @@ public static class PublishCommand
                 Tags(about, table),
                 request.ChangeNote,
                 syncMetadata ? about.Name : null,
-                syncMetadata ? description : null,
+                syncMetadata && !prepared.IgnoreDescription ? description : null,
                 request.Visibility ?? (isNew ? WorkshopVisibility.Private : null));
 
             var outcome = client.SubmitUpdate(update, new Progress());
@@ -331,6 +347,11 @@ public static class PublishCommand
     private static int RunOnlySync(Prepared prepared, VersionTable table)
     {
         var (request, preview) = prepared.Settle();
+        if (prepared.IgnoreDescription && request.SyncMetadata)
+        {
+            Console.WriteLine($"Leaving the Workshop description as it is ({DescriptionIgnoreFile}).");
+        }
+
         var (_, _, _, properties, about, description, _, publishedFileId, _) = prepared;
         var id = publishedFileId!.Value;
 
@@ -342,7 +363,7 @@ public static class PublishCommand
             request.SyncMetadata ? Tags(about, table) : null,
             ChangeNote: null,
             request.SyncMetadata ? about.Name : null,
-            request.SyncMetadata ? description : null,
+            request.SyncMetadata && !prepared.IgnoreDescription ? description : null,
             request.Visibility);
 
         if (!HasPageChanges(update))

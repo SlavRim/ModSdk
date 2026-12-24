@@ -49,6 +49,12 @@ RimWorld's Workshop browser filters on). It keeps:
 - the preview image, unless `--sync-preview` is passed;
 - the visibility, unless `--visibility Public|FriendsOnly|Private|Unlisted` is passed.
 
+To never touch the description of an existing item (for example a large, custom Steam
+page), run `rim-mod-tool ignore description` (it creates an empty `description.ignore` file in the mod root). Publishing then
+neither sends nor checks the description, even with `--sync-metadata` or `--sync`, which
+still sync the title and tags. New items (`--create`) still get one. `rim-mod-tool ignore -r description` deletes it to
+sync descriptions again.
+
 `--sync` asks whether to sync the title and description and whether to replace the
 preview image (only when there is one), instead of passing `--sync-metadata` and
 `--sync-preview`. It asks once the build is verified and staged, right before the upload. 

@@ -48,7 +48,9 @@ you wrote it, and `publish` uploads that text unconverted.
   `publish` runs the same check, so a stale description cannot be published.
 - **`rim-mod-tool publish`** converts the section to Steam BBCode and uploads it as the
   Workshop description. As with a hand-written description, it is only sent with
-  `--create` or `--sync-metadata`; otherwise the Workshop keeps its current description.
+  `--create` or `--sync-metadata`; otherwise the Workshop keeps its current description. `rim-mod-tool ignore description` (a
+  `description.ignore` file in the mod root) stops even that: the description of an
+  existing item is never sent or checked (the title and tags still sync).
   The 8000-character limit applies to the converted BBCode.
 - **`rim-mod-tool publish --dry-run`** prints the converted BBCode, so you can check it
   before uploading. Conversion warnings are printed as `warning: README.md description: …`.
