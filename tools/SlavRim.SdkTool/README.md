@@ -9,8 +9,7 @@ dotnet tool install -g SlavRim.SdkTool    # once; dotnet tool update -g SlavRim.
 rim-sdk-tool <command>
 ```
 
-To run the tool from source instead (when changing it, or before the first release that
-publishes it), use `dotnet run`:
+To run the tool from source instead (when changing it), use `dotnet run`:
 
 ```
 dotnet run --project tools/SlavRim.SdkTool -- <command>

@@ -47,6 +47,11 @@ under `Assets/`, for example a mod built with an earlier version of this SDK) an
    - `sync` regenerates the files listed under [What gets regenerated](#what-gets-regenerated),
      including the solution's configurations.
 
+   `setup` changes only the `Sdk` attribute. If the project came from `Microsoft.NET.Sdk`,
+   also remove its fixed `<TargetFramework>` and output-path settings (see step 4 of the
+   [full migration](#full-migration)): the SDK picks the framework per game version, and a
+   fixed `net48` fails to restore against the 1.7 reference assemblies.
+
 5. **Verify** that every version builds and the output is complete:
 
    ```powershell
@@ -84,9 +89,9 @@ old mod had.
    | `src/ExampleMod.csproj` | Rename to `src/MyMod.csproj`. Set `<ModName>`, `<RootNamespace>`, and `<PackageId>` (your RimWorld packageId, for example `Author.MyMod`) |
    | `ExampleMod.slnx` | Rename to `MyMod.slnx` and change its `<Project Path="src/ExampleMod.csproj" />` to `src/MyMod.csproj` |
    | `Assets/About/About.xml` | Replaced by yours in step 4. If you keep this one, change `<name>` and `<author>`; `packageId` is set from `<PackageId>` by `sync` |
-   | `README.md`, `AGENTS.md` | Replace `README.md` with your mod's. `AGENTS.md` (instructions for AI coding agents) is generic: `sync` keeps it current with ExampleMod's, with `ExampleMod` replaced by your project, solution and mod names. Delete it, or keep your own edits with `rim-mod-tool ignore agents` |
+   | `README.md`, `AGENTS.md` | Replace `README.md` with your mod's. `AGENTS.md` (instructions for AI coding agents) is generic: `sync` keeps it current with ExampleMod's, with `ExampleMod` replaced by your project, solution and mod names. Delete it (and its `<File Path="AGENTS.md" />` line in the solution), or keep your own edits with `rim-mod-tool ignore agents` |
 
-3. **Remove the example content**: `src/Mod.cs`, `src/Definitions.cs`,
+3. **Remove the example content**: `src/Mod.cs`, `src/Definitions.cs`, `src/Translations.cs`,
    `Assets/Languages/`, and `Assets/About/Preview.png` (your own preview may be
    `Preview.png`, `Preview.gif`, or both; see [Publishing](publishing.md)).
    The SDK generates the `BuildMetadata` class (mod version, game version, commit, ...)

@@ -34,7 +34,7 @@ discouraged; for reference, it is:
 ```powershell
 dotnet tool install -g SlavRim.ModTool
 rim-mod-tool sync
-dotnet build src/MyMod.csproj
+rim-mod-tool build
 ```
 
 Full walkthrough: [Getting started](docs/usage/getting-started.md).
@@ -55,6 +55,7 @@ For mod authors using the SDK in a mod.
 | [Build output and deployment](docs/usage/build-and-deploy.md) | `build/<ModName>/`, deploying to the game's Mods folder, zip packages |
 | [Publishing to the Steam Workshop](docs/usage/publishing.md) | `rim-mod-tool publish`: creating and updating items, preview, visibility, dry runs |
 | [Workshop description from the README](docs/usage/workshop-description.md) | Writing the mod description in Markdown; what converts to Steam BBCode and in-game text, and what does not |
+| [Code analysis](docs/usage/code-analysis.md) | The SDK's analyzer warnings and how to turn them off |
 | [Command reference](docs/usage/cli.md) | Every `rim-mod-tool` command and option |
 
 ### Maintenance

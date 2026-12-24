@@ -105,9 +105,6 @@
 		<Warning Condition="'$(UseLocalGameAssemblies)' == 'true' and '$(RimWorldLocalRefsSupported)' != 'true'"
 				 Text="Local game assemblies are not supported for game $(GameVersion); using NuGet reference assemblies instead." />
 
-		<Warning Condition="'$(Deploy)' == 'true' and '$(_GameDirWithSlash)' != '' and !Exists('$(_GameDirWithSlash)')"
-				 Text="GameDir '$(_GameDirWithSlash)' does not exist; skipping deploy. Fix GameDir for $(GameVersion) in LocalPaths.props, or set Deploy=false." />
-
 		<Message Importance="high" Condition="'$(GameDirDriveMount)' != ''"
 				 Text="GameDir '$(_GameDirOriginal)' is a Windows path; using '$(_GameDirWithSlash)' (drive mount '$(GameDirDriveMount)', exists: $([System.IO.Directory]::Exists('$(_GameDirWithSlash)'))). Set WindowsDriveMount to use a different mount root." />
 
@@ -364,6 +361,25 @@
 				 Targets="Restore;Build"
 				 Properties="Configuration=%(_BatchConfiguration.Identity)"
 				 BuildInParallel="false" />
+	</Target>
+
+	<!--
+		IDE support for publicized assemblies. Krafs.Publicizer swaps the references in
+		ResolveReferences, which design-time builds (Rider, Visual Studio) never run: they use
+		ResolveAssemblyReferencesDesignTime, which only returns items tagged with
+		ReferenceSourceTarget=ResolveAssemblyReference. Without this the editor analyzes the
+		original assemblies and reports the members the real build can access as inaccessible.
+		Run the publicizer after reference resolution in design-time builds and tag its output.
+	-->
+	<Target Name="PublicizeDesignTimeReferences"
+			AfterTargets="ResolveAssemblyReferences"
+			DependsOnTargets="PublicizeAssemblies"
+			Condition="'$(DesignTimeBuild)' == 'true' and '$(PublicizeGameAssemblies)' == 'true'">
+		<ItemGroup>
+			<ReferencePath Condition="$([System.String]::Copy('%(FullPath)').Contains('PublicizedAssemblies'))">
+				<ReferenceSourceTarget>ResolveAssemblyReference</ReferenceSourceTarget>
+			</ReferencePath>
+		</ItemGroup>
 	</Target>
 
 	<!-- When this is the top-level project SDK, load the .NET SDK targets at the end. -->

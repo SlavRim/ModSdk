@@ -23,8 +23,8 @@ rim-sdk-tool publish patch      # or minor, major, or X.Y.Z
 ```
 
 `rim-sdk-tool` is the [`SlavRim.SdkTool`](../../tools/SlavRim.SdkTool/README.md) global
-tool (`dotnet tool install -g SlavRim.SdkTool`). Until a release has published it, run it
-from source instead: `dotnet run --project tools/SlavRim.SdkTool -- publish patch`.
+tool (`dotnet tool install -g SlavRim.SdkTool`). To run it from source instead (when
+changing it): `dotnet run --project tools/SlavRim.SdkTool -- publish patch`.
 
 `publish`:
 

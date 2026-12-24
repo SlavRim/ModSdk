@@ -83,10 +83,11 @@ On Windows a running program cannot replace its own files, so when the global `r
 
 ```powershell
 rim-mod-tool sync
-dotnet build src/MyMod.csproj
+rim-mod-tool build
 ```
 
-When building a solution directly, pass the configuration explicitly:
+`rim-mod-tool build` builds every game version in `versions.json`; `dotnet build src/MyMod.csproj`
+builds only the default one. When building a solution directly, pass the configuration explicitly:
 
 ```powershell
 dotnet build MyMod.slnx -c 1.7_DEBUG

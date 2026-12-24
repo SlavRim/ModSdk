@@ -178,8 +178,7 @@ It:
 
 `--dry-run` stops before the tag and reports step 2's problems as warnings instead of
 failing. `--remote NAME` picks the remote (default: the branch's remote, then `origin`), and
-`--yes` (`-y`) answers every question with yes. Before the first release that publishes the
-tool, run it from source: `dotnet run --project tools/SlavRim.SdkTool -- publish patch`.
+`--yes` (`-y`) answers every question with yes.
 
 Leave ExampleMod's pins alone; they move after publication (see [ExampleMod](#examplemod)).
 For preparation, what the tag does, and the repository requirements, see
