@@ -1,19 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <configuration>
 
-	<!--
-		Copy this file to NuGet.config (git-ignored) to test ExampleMod against locally packed
-		SDK and tool packages. Pack them with
-		  rim-sdk-tool pack --release --version X.Y.Z --output artifacts/local-packages
-		and pin that version in ExampleMod with
-		  rim-mod-tool update --package-version X.Y.Z
-		Without NuGet.config, ExampleMod restores from nuget.org.
-
-		The mapping makes SlavRim.* resolve only from the local feed, even when nuget.org has the
-		same version. NuGet still prefers its global packages folder, so also point NUGET_PACKAGES
-		at a separate folder. For testing in other mods on this machine, `rim-sdk-tool pack` is
-		simpler (see "Local SDK development" in docs/maintenance/development.md).
-	-->
+	<!-- Usage: see "Local SDK development" in docs/maintenance/development.md. -->
 	<packageSources>
 		<clear />
 		<add key="nuget.org" value="https://api.nuget.org/v3/index.json" protocolVersion="3" />

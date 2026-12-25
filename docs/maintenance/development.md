@@ -140,8 +140,18 @@ packages folder matters: NuGet always prefers a package already there, even one 
 from nuget.org earlier, to any feed. `pack` replaces that copy by restoring from the local
 feed only, so nuget.org never gets the chance to supply its own.
 
-`NuGet.config.example` is the per-repository alternative that CI uses: copied to
-`NuGet.config`, it takes `SlavRim.*` only from `artifacts/local-packages`.
+`NuGet.config.example` is the per-repository alternative that CI uses. Copy it to
+`NuGet.config` (git-ignored) to test ExampleMod against locally packed SDK and tool packages:
+
+```powershell
+rim-sdk-tool pack --release --version X.Y.Z --output artifacts/local-packages
+rim-mod-tool update --package-version X.Y.Z   # pin that version in ExampleMod
+```
+
+Without `NuGet.config`, ExampleMod restores from nuget.org. The file's source mapping makes
+`SlavRim.*` resolve only from `artifacts/local-packages`, even when nuget.org has the same
+version. NuGet still prefers its global packages folder, so also point `NUGET_PACKAGES` at a
+separate folder. For other mods on this machine, `rim-sdk-tool pack` above is simpler.
 
 ## CI
 

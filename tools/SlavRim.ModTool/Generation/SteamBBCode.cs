@@ -330,7 +330,7 @@ public static partial class SteamBBCode
                 case "url":
                     return Link(node);
                 case "img":
-                    var url = (node.Argument is { Length: > 0 } source ? source : Raw(node)).Trim();
+                    var url = AssumeHttps((node.Argument is { Length: > 0 } source ? source : Raw(node)).Trim());
                     if (url.Length == 0)
                     {
                         return string.Empty;
@@ -351,7 +351,7 @@ public static partial class SteamBBCode
         private string Link(Node node)
         {
             var text = Inlines(node.Children);
-            var url = node.Argument is { Length: > 0 } argument ? argument : Raw(node).Trim();
+            var url = AssumeHttps((node.Argument is { Length: > 0 } argument ? argument : Raw(node)).Trim());
             if (url.Length == 0)
             {
                 return text;
@@ -404,6 +404,18 @@ public static partial class SteamBBCode
 
         private static int LongestBacktickRun(string text) =>
             Backticks().Matches(text).Select(match => match.Length).DefaultIfEmpty(0).Max();
+
+        /// <summary>Steam accepts links without a protocol; assume https for those so they work in the README.</summary>
+        private static string AssumeHttps(string url)
+        {
+            if (url.Length == 0 || url[0] is '#' or '/' or '.' || url.Contains("://", StringComparison.Ordinal) ||
+                url.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase))
+            {
+                return url;
+            }
+
+            return "https://" + url;
+        }
 
         private static bool IsWebUrl(string url) =>
             url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
