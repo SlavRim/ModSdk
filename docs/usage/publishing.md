@@ -99,8 +99,8 @@ scripts publish only with `--publish`.
 
 When `version` publishes, it always asks the `--sync` questions right before the upload,
 so a release can update the Workshop page as well. `--sync-metadata` and `--sync-preview`
-answer them up front; with `--yes` or without a terminal nothing is asked and only those
-options decide.
+answer them up front; `--yes` answers yes to both, and without a terminal nothing is asked
+and only those options decide.
 
 A mod that has never been published has no `PublishedFileId.txt`, so `version` does not ask.
 Publish it once by hand first (`rim-mod-tool publish --create`, which saves the new item's

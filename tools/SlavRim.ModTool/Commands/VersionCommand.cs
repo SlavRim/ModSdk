@@ -48,7 +48,7 @@ public static class VersionCommand
     {
         Description = "After the tag is pushed, publish to the Steam Workshop the build that verification made (with --no-verify, " +
                       "build the tagged commit first), without asking. Needs a clean working tree. Takes publish's --change-note, --change-note-file, " +
-                      "--create, --sync-metadata, --sync-preview and --visibility, and asks right before uploading whether to sync the title, description and preview (as publish --sync), unless --yes or there is no terminal. Its inputs are checked before anything is tagged. " +
+                      "--create, --sync-metadata, --sync-preview and --visibility, and asks right before uploading whether to sync the title, description and preview (as publish --sync), unless --yes (which syncs all three) or there is no terminal. Its inputs are checked before anything is tagged. " +
                       "Without it, version asks once the tag is pushed, when the mod has a Workshop item (About/PublishedFileId.txt: " +
                       "a mod never published needs a first publish --create, or --create here), the working tree is clean, and there " +
                       "is a terminal; --yes does not answer that question.",
@@ -66,12 +66,17 @@ public static class VersionCommand
                 var push = !result.GetValue(NoPush);
 
                 // Publishing a release always asks, as publish --sync does, whether to sync the Workshop page too,
-                // right before the upload. Not with --yes or without a terminal: then only the options decide.
-                var request = PublishCommand.ReadRequest(result) with
+                // right before the upload. Not without a terminal: then only the options decide.
+                // --yes answers those questions with yes: the title, description and preview are synced.
+                var yes = result.GetValue(Yes);
+                var baseRequest = PublishCommand.ReadRequest(result);
+                var request = baseRequest with
                 {
                     Build = !verify,
                     Verify = false,
-                    AskToSync = !result.GetValue(Yes) && !Console.IsInputRedirected,
+                    AskToSync = !yes && !Console.IsInputRedirected,
+                    SyncMetadata = baseRequest.SyncMetadata || yes,
+                    SyncPreview = baseRequest.SyncPreview || yes,
                 };
                 var forced = result.GetValue(Publish);
 

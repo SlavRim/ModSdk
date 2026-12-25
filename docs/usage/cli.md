@@ -71,7 +71,7 @@ building or verifying again (with `--no-verify`, it builds the tagged commit fir
 that build is of the working tree, `--publish` refuses uncommitted changes. It takes `publish`'s Workshop options (`--change-note`, `--change-note-file`,
 `--create`, `--sync-metadata`, `--sync-preview`, `--visibility`), and right before
 uploading asks, as `publish --sync` does, whether to sync the title, description and
-preview (not with `--yes` or without a terminal). The options are errors when it
+preview (not without a terminal; `--yes` answers yes to all three). The options are errors when it
 neither publishes with `--publish` nor asks. Those inputs (generated files, About.xml limits, the Workshop item id or
 `--create`) are checked before anything is tagged with `--publish`, and after a yes to the
 question otherwise, when the tag is already pushed. If they or the upload fail then, the tag
