@@ -111,8 +111,8 @@
 		<Message Importance="normal" Condition="'$(Deploy)' == 'true' and '$(_GameDirWithSlash)' == ''"
 				 Text="No GameDir for game $(GameVersion); skipping deploy." />
 
-		<Error Condition="'$(Deploy)' == 'true' and '$(_GameDirMatchesVersion)' != 'true' and '$(_GameDirVersionText)' != ''"
-			   Text="Refusing to deploy a $(GameVersion) build into '$(_GameDirWithSlash)' (installed version: $(_GameDirVersionText)). Point GameDir at the matching game install, or set Deploy=false." />
+		<Message Importance="high" Condition="'$(Deploy)' == 'true' and '$(_GameDirVersionMismatch)' == 'true'"
+				 Text="GameDir '$(_GameDirWithSlash)' is game $(_GameDirVersionText), not $(GameVersion); skipping deploy of the $(GameVersion) build. Set GameDir for $(GameVersion) in LocalPaths.props to deploy it." />
 
 		<Message Importance="high" Text="$(ModName) | game $(GameVersion) | $(RimWorldTargetFramework) | $(Configuration) | refs: $(RimWorldRefSource)" />
 
@@ -319,7 +319,7 @@
 	<Target Name="DeployMod"
 			AfterTargets="PackageMod"
 			DependsOnTargets="ValidateGameModPath"
-			Condition="'$(Deploy)' == 'true' and '$(GameModPath)' != '' and Exists('$(_GameDirWithSlash)') and '$(DesignTimeBuild)' != 'true'">
+			Condition="'$(Deploy)' == 'true' and '$(GameModPath)' != '' and Exists('$(_GameDirWithSlash)') and '$(_GameDirVersionMismatch)' != 'true' and '$(DesignTimeBuild)' != 'true'">
 
 		<ItemGroup>
 			<__DeployFileGlob Include="$(ModOutputPath)**/*" />

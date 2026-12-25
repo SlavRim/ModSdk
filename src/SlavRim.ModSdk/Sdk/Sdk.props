@@ -157,6 +157,7 @@
 
 		<_GameDirVersionText Condition="'$(_GameDirWithSlash)' != '' and Exists('$(_GameDirWithSlash)Version.txt')">$([System.IO.File]::ReadAllText('$(_GameDirWithSlash)Version.txt').Trim())</_GameDirVersionText>
 		<_GameDirMatchesVersion Condition="'$(GameVersion)' != '' and ('$(_GameDirVersionText)' == '' or $([System.String]::Copy('$(_GameDirVersionText)').StartsWith('$(GameVersion)')))">true</_GameDirMatchesVersion>
+		<_GameDirVersionMismatch Condition="'$(GameVersion)' != '' and '$(_GameDirVersionText)' != '' and '$(_GameDirMatchesVersion)' != 'true'">true</_GameDirVersionMismatch>
 	</PropertyGroup>
 
 	<!--

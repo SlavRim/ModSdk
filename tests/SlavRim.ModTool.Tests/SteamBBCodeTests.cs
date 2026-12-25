@@ -94,6 +94,17 @@ public class SteamBBCodeTests
         Assert.Equal(3, warnings.Count);
     }
 
+    [Fact]
+    public void ToMarkdown_AssumesHttpsForLinksWithoutProtocol()
+    {
+        var markdown = SteamBBCode.ToMarkdown(
+            "[url=steamcommunity.com/workshop/filedetails/?id=1]mod[/url] [img]example.com/a.png[/img]",
+            out var warnings);
+
+        Assert.Equal("[mod](https://steamcommunity.com/workshop/filedetails/?id=1) ![](https://example.com/a.png)", markdown);
+        Assert.Empty(warnings);
+    }
+
     [Theory]
     [InlineData("[img]https://example.com/a%20b.png[/img]")]
     [InlineData("[img=https://example.com/a%20b.png][/img]")]

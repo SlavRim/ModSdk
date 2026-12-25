@@ -408,7 +408,7 @@ public static partial class SteamBBCode
         /// <summary>Steam accepts links without a protocol; assume https for those so they work in the README.</summary>
         private static string AssumeHttps(string url)
         {
-            if (url.Length == 0 || url[0] is '#' or '/' or '.' || url.Contains("://", StringComparison.Ordinal) ||
+            if (url.Length == 0 || url[0] is '#' or '/' or '.' or '{' || url.Contains("://", StringComparison.Ordinal) ||
                 url.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase))
             {
                 return url;

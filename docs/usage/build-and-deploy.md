@@ -100,9 +100,10 @@ with `<Deploy>false</Deploy>`, `-p:Deploy=false`, or `rim-mod-tool build --no-de
 `GameDir` comes from `-p:GameDir`, then `LocalPaths.props` (one `GameDir` per game version),
 then the `GAME_DIR` environment variable, then Steam auto-detection. `GAME_DIR` names a
 single install, so it only fits the version installed there: building another version
-refuses to deploy into it (`Refusing to deploy a 1.6 build into '...' (installed version:
-1.7...)`) and the build fails. Put a `GameDir` per installed version in `LocalPaths.props`
-(`rim-mod-tool setup` writes it), or pass `--no-deploy`.
+still compiles, but does not deploy into it, and prints `GameDir '...' is game 1.7..., not 1.6;
+skipping deploy of the 1.6 build` (the build does not fail). That version's output stays in
+`build/<ModName>/` and is included in the next deploy of a matching version. Put a `GameDir` per
+installed version in `LocalPaths.props` (`rim-mod-tool setup` writes it) to deploy every version.
 
 ### Windows paths on Linux
 
