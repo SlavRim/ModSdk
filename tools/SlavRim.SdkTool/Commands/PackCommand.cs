@@ -55,7 +55,7 @@ public static class PackCommand
 
     private static readonly Option<bool> NoTool = new("--no-tool")
     {
-        Description = "Do not install the packed tool as the global rim-mod-tool (or, with --reset, leave the global tool as it is).",
+        Description = "Do not install the packed tools as the global rim-mod-tool and rim-sdk-tool (or, with --reset, leave the global rim-mod-tool as it is).",
     };
 
     private static readonly Option<bool> Reset = new("--reset")
@@ -90,17 +90,29 @@ public static class PackCommand
                     return 0;
                 }
 
-                return Run(
+                var reset = result.GetValue(Reset);
+                var installTool = !result.GetValue(NoTool);
+                var version = result.GetValue(Version) ?? ResolveVersion(repo);
+                var exitCode = Run(
                     repo,
                     dotnet,
                     repo.Packages,
                     ModToolPackageId,
                     "rim-sdk-tool pack --reset",
-                    result.GetValue(Version),
+                    version,
                     result.GetValue(Feed)!,
                     result.GetValue(SourceName)!,
-                    installTool: !result.GetValue(NoTool),
-                    result.GetValue(Reset));
+                    installTool,
+                    reset);
+
+                // Last, so a locked running executable (Windows) cannot stop the rest.
+                if (exitCode == 0 && installTool && !reset)
+                {
+                    Console.WriteLine();
+                    SelfInstall.Run(repo, dotnet, version);
+                }
+
+                return exitCode;
             });
 
     /// <summary>

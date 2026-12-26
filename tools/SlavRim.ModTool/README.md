@@ -94,3 +94,7 @@ Use `update --check` in CI to fail when the pins are out of date.
 `update --package-version X.Y.Z` pins exactly that version of both packages without
 querying NuGet, even an unpublished one (to test against a local feed) or an older one.
 With `--check`, it fails unless both pins equal it.
+
+`update -g` also updates the global `rim-mod-tool`. When the global tool is the one running
+the command, it cannot replace itself, so the update runs silently in a separate process
+once the command exits.

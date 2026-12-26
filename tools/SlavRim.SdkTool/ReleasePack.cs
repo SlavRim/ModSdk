@@ -5,8 +5,8 @@ using SlavRim.ModTool.Infrastructure;
 namespace SlavRim.SdkTool;
 
 /// <summary>
-/// Builds the packages to publish, checked the way CI checks them before a release: builds and tests the
-/// solution in Release, packs every release package at the release version, and builds and verifies ExampleMod (at
+/// Builds the packages to publish, checked the way CI checks them before a release: builds the
+/// solution in Release (the tests are the test command's, which publish runs first), packs every release package at the release version, and builds and verifies ExampleMod (at
 /// the commit the submodule points at) against those packages. Only the output folder and temporary folders
 /// change; the release version is removed from the global packages folder again afterwards.
 /// </summary>
@@ -25,9 +25,6 @@ internal sealed class ReleasePack(SdkRepo repo, DotnetCli dotnet)
 
         Step("Building the solution (Release)");
         dotnet.Run("build", Path.Combine(repo.Root, SdkRepo.SolutionFile), "-c", "Release", "--nologo");
-
-        Step("Running the tests");
-        dotnet.Run("test", Path.Combine(repo.Root, SdkRepo.SolutionFile), "-c", "Release", "--no-build", "--nologo");
 
         Step($"Packing {string.Join(", ", repo.ReleasePackages.Keys)} {version} into {output}");
         foreach (var project in repo.ReleasePackages.Values)

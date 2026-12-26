@@ -34,8 +34,8 @@ changing it): `dotnet run --project tools/SlavRim.SdkTool -- publish patch`.
 2. **Checks that you can publish**, before anything slow: no uncommitted changes, and push
    access to the remote (a `git push --dry-run` of the tag). Without write access to the
    repository it stops here; ask a maintainer to publish.
-3. **Builds and validates the release packages** the way CI does: builds the solution in
-   Release, runs the tests, packs `SlavRim.ModSdk`, `SlavRim.ModTool` and `SlavRim.SdkTool`
+3. **Builds and validates the release packages** the way CI does: runs `rim-sdk-tool test` (builds the solution in
+   Release and runs the tests), then packs `SlavRim.ModSdk`, `SlavRim.ModTool` and `SlavRim.SdkTool`
    at the release version into `artifacts/packages`, then builds and verifies every game version of
    ExampleMod (a clean copy at the commit the submodule points at) against those packages,
    including `sync --check`. The ExampleMod submodule is not changed, and the unpublished

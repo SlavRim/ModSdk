@@ -37,7 +37,7 @@ source with `dotnet run --project tools/SlavRim.SdkTool -- <command>`), then:
 rim-sdk-tool pack --release
 ```
 
-It builds and tests the solution in Release, packs `SlavRim.ModSdk`, `SlavRim.ModTool` and
+It builds the solution in Release, packs `SlavRim.ModSdk`, `SlavRim.ModTool` and
 `SlavRim.SdkTool` at the next patch version (`--version` to choose) into `artifacts/packages`, and builds and verifies every game
 version of ExampleMod against them.
 
@@ -179,7 +179,7 @@ It:
 2. refuses, before anything slow, when the working tree has uncommitted changes (it
    validates the working tree but tags `HEAD`) or you cannot push tags to the remote
    (checked with `git push --dry-run`; it needs write access to the repository);
-3. runs `pack --release` at that version, the same checks CI runs before a release;
+3. runs `test` (builds the solution and runs the tests), then `pack --release` at that version, the same checks CI runs before a release;
 4. tags `HEAD` and pushes the tag, which starts the release workflow that publishes
    `SlavRim.ModSdk`, `SlavRim.ModTool` and `SlavRim.SdkTool` to nuget.org. If the commit is
    on no branch of the remote, it offers to push the current branch first; if the tag push

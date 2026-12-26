@@ -7,6 +7,9 @@
 			<Project Sdk="SlavRim.ModSdk">
 		It can also be imported directly from a consumer mod's
 		Directory.Build.props during SDK development.
+
+		Properties this SDK reads or sets are documented at
+		https://github.com/SlavRim/ModSdk/blob/main/docs/usage/properties.md
 	-->
 
 	<!-- Locate the mod root (the folder containing versions.json). -->

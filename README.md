@@ -52,6 +52,7 @@ For mod authors using the SDK in a mod.
 | [Getting started](docs/usage/getting-started.md) | Pinning the SDK, the project file, installing the CLI, first build, staying up to date |
 | [Migrating an existing mod](docs/usage/migration.md) | A five-step quick path for mods already in the SDK layout, starting from a copy of ExampleMod, the full in-place migration, what gets regenerated, common issues |
 | [Version definitions](docs/usage/versions.md) | `versions.json`, generated files, `RW_*` compilation symbols |
+| [MSBuild properties](docs/usage/properties.md) | Every property the SDK reads or sets: `ModName`, `Harmony`, `GameDir`, `Deploy`, `UseLocalGameAssemblies`, ... |
 | [Build output and deployment](docs/usage/build-and-deploy.md) | `build/<ModName>/`, deploying to the game's Mods folder, zip packages |
 | [Publishing to the Steam Workshop](docs/usage/publishing.md) | `rim-mod-tool publish`: creating and updating items, preview, visibility, dry runs |
 | [Workshop description from the README](docs/usage/workshop-description.md) | Writing the mod description in Markdown; what converts to Steam BBCode and in-game text, and what does not |

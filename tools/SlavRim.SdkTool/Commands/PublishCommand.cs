@@ -5,7 +5,7 @@ using SlavRim.ModTool.Infrastructure;
 namespace SlavRim.SdkTool.Commands;
 
 /// <summary>
-/// Publishes an SDK version: checks that the user may push the release tag, builds and validates the release
+/// Publishes an SDK version: checks that the user may push the release tag, runs the tests (<see cref="TestCommand"/>), builds and validates the release
 /// packages the way CI does (<see cref="ReleasePack"/>, as pack --release), then tags HEAD with vX.Y.Z and pushes the tag. The tag starts the
 /// release workflow, which publishes SlavRim.ModSdk and SlavRim.ModTool to nuget.org.
 /// </summary>
@@ -35,22 +35,27 @@ public static class PublishCommand
     };
 
     public static Command Create() =>
-        new Command("publish", "Validate the SDK and tool like CI does, then tag the current commit with vX.Y.Z and push the tag to start the release.")
+        new Command("publish", "Test, validate the SDK and tool like CI does, then tag the current commit with vX.Y.Z and push the tag to start the release.")
             .With(Version, Remote, DryRun, Yes, SdkOptions.Repo, SdkOptions.Dotnet)
             .WithAction(result =>
             {
                 var repo = SdkOptions.FindRepo(result);
-                var releasePack = new ReleasePack(repo, new DotnetCli(SdkOptions.DotnetPath(result), repo.Root));
+                var dotnet = new DotnetCli(SdkOptions.DotnetPath(result), repo.Root);
+                var releasePack = new ReleasePack(repo, dotnet);
                 return Run(
                     repo,
                     result.GetValue(Version)!,
                     result.GetValue(Remote),
                     result.GetValue(DryRun),
                     result.GetValue(Yes) ? _ => true : ReleaseTag.AskOnConsole,
-                    version => releasePack.Run(version));
+                    version =>
+                    {
+                        TestCommand.Run(repo, dotnet);
+                        releasePack.Run(version);
+                    });
             });
 
-    /// <param name="validate">Builds and validates the release packages at the given version; throws when that fails.</param>
+    /// <param name="validate">Runs the tests, then builds and validates the release packages at the given version; throws when that fails.</param>
     internal static int Run(SdkRepo repo, string requested, string? remote, bool dryRun, Func<string, bool> confirm, Action<string> validate)
     {
         var plan = ReleaseTag.Prepare(repo.Root, requested, remote);

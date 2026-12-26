@@ -21,6 +21,10 @@ A version without `harmony` uses the one of the lowest game version that states 
 newly added `1.8` gets `2.2.*` until you set it. `add-version --harmony` sets it, and
 defaults to the newest existing version's.
 
+`rim-mod-tool update` adds `harmony` to every version that lacks it: `2.2.*` for 1.3 and
+1.4, `2.3.*` for 1.5, `2.4.*` for 1.6, `3.*-*` for 1.7, and for any other version the
+value of the next lower one. With `--check` it reports them as out of date instead.
+
 ## Generated files
 
 `rim-mod-tool sync` generates:

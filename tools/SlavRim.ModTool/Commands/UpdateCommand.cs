@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using SlavRim.ModTool.Cli;
 using SlavRim.ModTool.Infrastructure;
+using SlavRim.ModTool.Models;
 
 namespace SlavRim.ModTool.Commands;
 
@@ -77,6 +78,7 @@ public static class UpdateCommand
 
         UpdateGlobalJson(repo, targetSdk, isExact, check, missingOnly: false, changes, outdated);
         UpdateToolManifest(repo, targetTool, isExact, check, missingOnly: false, changes, outdated);
+        AddMissingHarmonyVersions(repo, check, changes, outdated);
 
         var global = result.GetValue(Global);
         if (global && check)
@@ -149,14 +151,14 @@ public static class UpdateCommand
             arguments.Add("--allow-downgrade");
         }
 
-        // Windows locks the files of a running program, so the global tool cannot replace itself while it runs.
+        // The global tool cannot replace itself while it runs (Windows locks the files of a running program).
         // Hand the update to a process that waits for this one to exit.
-        if (OperatingSystem.IsWindows() && IsUnderDirectory(AppContext.BaseDirectory, GlobalToolStoreDirectory()))
+        if (IsUnderDirectory(AppContext.BaseDirectory, GlobalToolStoreDirectory()))
         {
             StartDeferredGlobalUpdate(repo, dotnet, arguments);
             Console.WriteLine(
                 $"The global {ToolCommandName} is running this command, so it cannot replace itself now. " +
-                $"Updating it to {version} once this command exits; the result is printed below.");
+                $"Updating it to {version} in the background once this command exits.");
             return;
         }
 
@@ -191,27 +193,39 @@ public static class UpdateCommand
     }
 
     /// <summary>
-    /// Starts Windows PowerShell, sharing this console, to wait for this process to exit and then run
-    /// <c>dotnet</c> with <paramref name="arguments"/>.
+    /// Starts a detached process, sharing this console, to wait for this process to exit and then run
+    /// <c>dotnet</c> with <paramref name="arguments"/>: Windows PowerShell on Windows, else sh.
     /// </summary>
     private static void StartDeferredGlobalUpdate(RepoLayout repo, string dotnet, IReadOnlyList<string> arguments)
     {
-        var powershell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
-        if (!File.Exists(powershell))
-        {
-            powershell = "powershell.exe";
-        }
-
         var startInfo = new System.Diagnostics.ProcessStartInfo
         {
-            FileName = powershell,
             WorkingDirectory = repo.Root,
             UseShellExecute = false,
         };
-        foreach (var argument in (string[])["-NoLogo", "-NoProfile", "-NonInteractive", "-Command",
-                     DeferredUpdateScript(Environment.ProcessId, dotnet, arguments)])
+
+        if (OperatingSystem.IsWindows())
         {
-            startInfo.ArgumentList.Add(argument);
+            var powershell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+            startInfo.FileName = File.Exists(powershell) ? powershell : "powershell.exe";
+            foreach (var argument in (string[])["-NoLogo", "-NoProfile", "-NonInteractive", "-Command",
+                         DeferredUpdateScript(Environment.ProcessId, dotnet, arguments)])
+            {
+                startInfo.ArgumentList.Add(argument);
+            }
+        }
+        else
+        {
+            startInfo.FileName = "sh";
+            startInfo.ArgumentList.Add("-c");
+            startInfo.ArgumentList.Add(DeferredUpdateShellScript);
+            startInfo.ArgumentList.Add("sh");
+            startInfo.ArgumentList.Add(Environment.ProcessId.ToString());
+            startInfo.ArgumentList.Add(dotnet);
+            foreach (var argument in arguments)
+            {
+                startInfo.ArgumentList.Add(argument);
+            }
         }
 
         try
@@ -221,10 +235,17 @@ public static class UpdateCommand
         catch (System.ComponentModel.Win32Exception exception)
         {
             throw new ToolException(
-                $"Could not start PowerShell to update the global tool ({exception.Message}). " +
+                $"Could not start a process to update the global tool ({exception.Message}). " +
                 $"After this command exits, run: dotnet {string.Join(' ', arguments)}");
         }
     }
+
+    /// <summary>The sh script run as <c>sh -c script sh PID DOTNET ARGUMENTS...</c>: waits for the process to exit, then updates silently.</summary>
+    private const string DeferredUpdateShellScript =
+        "pid=$1; dotnet=$2; shift 2; " +
+        "while kill -0 \"$pid\" 2>/dev/null; do sleep 0.2; done; " +
+        "\"$dotnet\" \"$@\" >/dev/null || " +
+        $"{{ echo \"{ToolCommandName}: updating the global tool failed. Run: dotnet $*\" >&2; exit 1; }}";
 
     /// <summary>The PowerShell script that waits for process <paramref name="processId"/> to exit, then runs the update and reports how it went.</summary>
     internal static string DeferredUpdateScript(int processId, string dotnet, IReadOnlyList<string> arguments)
@@ -235,7 +256,7 @@ public static class UpdateCommand
         return string.Join(
             "; ",
             $"Wait-Process -Id {processId} -Timeout 120 -ErrorAction SilentlyContinue",
-            $"& {Quote(dotnet)} {string.Join(' ', arguments.Select(Quote))}",
+            $"& {Quote(dotnet)} {string.Join(' ', arguments.Select(Quote))} | Out-Null",
             $"if ($LASTEXITCODE -ne 0) {{ Write-Host {Quote($"{ToolCommandName}: updating the global tool failed. Close every running {ToolCommandName} and run: {command}")} -ForegroundColor Red; exit $LASTEXITCODE }}");
     }
 
@@ -291,6 +312,61 @@ public static class UpdateCommand
         UpdateGlobalJson(repo, version, exact: true, check: false, missingOnly: true, changes, outdated);
         UpdateToolManifest(repo, version, exact: true, check: false, missingOnly: true, changes, outdated);
         return changes;
+    }
+
+    /// <summary>Known Lib.Harmony versions per game version, used to fill in versions.json entries without <c>harmony</c>.</summary>
+    private static readonly Dictionary<string, string> KnownHarmonyVersions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["1.3"] = "2.2.*",
+        ["1.4"] = "2.2.*",
+        ["1.5"] = "2.3.*",
+        ["1.6"] = "2.4.*",
+        ["1.7"] = "3.*-*",
+    };
+
+    /// <summary>
+    /// Adds <c>harmony</c> to every versions.json entry that has none: the known version for the game version, else
+    /// the one of the next lower game version, else the lowest stated one, else <see cref="VersionTable.FallbackHarmonyVersion"/>.
+    /// </summary>
+    private static void AddMissingHarmonyVersions(RepoLayout repo, bool check, List<string> changes, List<string> outdated)
+    {
+        if (!File.Exists(repo.VersionsFile))
+        {
+            return;
+        }
+
+        var table = VersionTableStore.Load(repo.VersionsFile);
+        var ordered = table.Versions.OrderBy(version => VersionDefinition.Parse(version.Version)).ToList();
+        var added = new List<string>();
+        string? previous = null;
+        foreach (var version in ordered)
+        {
+            if (string.IsNullOrWhiteSpace(version.Harmony))
+            {
+                var value = KnownHarmonyVersions.GetValueOrDefault(version.Version)
+                            ?? previous
+                            ?? table.HarmonyVersionFor(version);
+                version.Harmony = value;
+                added.Add($"{version.Version} -> {value}");
+            }
+
+            previous = version.Harmony!.Trim();
+        }
+
+        if (added.Count == 0)
+        {
+            return;
+        }
+
+        var relativePath = Path.GetRelativePath(repo.Root, repo.VersionsFile).Replace('\\', '/');
+        if (check)
+        {
+            outdated.AddRange(added.Select(line => $"{relativePath}: harmony {line}"));
+            return;
+        }
+
+        VersionTableStore.Save(repo.VersionsFile, table);
+        changes.AddRange(added.Select(line => $"{relativePath}: harmony {line}"));
     }
 
     internal static void RestoreTools(RepoLayout repo, string dotnet)
