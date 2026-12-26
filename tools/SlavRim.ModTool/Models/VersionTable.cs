@@ -17,6 +17,23 @@ public sealed class VersionTable
     public VersionDefinition? Find(string version) =>
         Versions.FirstOrDefault(v => string.Equals(v.Version, version, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>Harmony version used when no version in versions.json states one.</summary>
+    public const string FallbackHarmonyVersion = "2.2.*";
+
+    /// <summary>
+    /// The Lib.Harmony version for <paramref name="version"/>: its own <c>harmony</c> value, else the one of the
+    /// lowest game version that states one, else <see cref="FallbackHarmonyVersion"/>.
+    /// </summary>
+    public string HarmonyVersionFor(VersionDefinition version) =>
+        !string.IsNullOrWhiteSpace(version.Harmony)
+            ? version.Harmony.Trim()
+            : Versions
+                .Where(candidate => !string.IsNullOrWhiteSpace(candidate.Harmony))
+                .OrderBy(candidate => VersionDefinition.Parse(candidate.Version))
+                .Select(candidate => candidate.Harmony!.Trim())
+                .FirstOrDefault()
+              ?? FallbackHarmonyVersion;
+
     public VersionDefinition Get(string version) =>
         Find(version)
         ?? throw new InvalidOperationException(
@@ -81,6 +98,10 @@ public sealed class VersionDefinition
     public string ManagedSubdir { get; set; } = string.Empty;
     public bool LocalRefsSupported { get; set; }
     public bool Experimental { get; set; }
+
+    /// <summary>Lib.Harmony version (NuGet version range) for this game version; the lowest stated one is used when empty.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Harmony { get; set; }
 
     /// <summary>Extra LoadFolders.xml entries for this version, loaded after <c>/</c> and the version folder.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

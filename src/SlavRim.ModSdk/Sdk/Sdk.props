@@ -236,6 +236,13 @@
 						  PrivateAssets="all"
 						  Condition="'$(RimWorldRefVersion)' != '' and ('$(UseLocalGameAssemblies)' != 'true' or '$(RimWorldLocalRefsSupported)' != 'true' or '$(RimWorldAssembliesDir)' == '')" />
 
+		<!-- Opt in with <Harmony>true</Harmony>; the version per game version comes from versions.json. -->
+		<PackageReference Include="Lib.Harmony"
+						  Version="$(RimWorldHarmonyVersion)"
+						  ExcludeAssets="runtime"
+						  PrivateAssets="all"
+						  Condition="'$(Harmony)' == 'true' and '$(RimWorldHarmonyVersion)' != ''" />
+
 		<PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48"
 						  Version="1.0.3"
 						  ExcludeAssets="runtime"

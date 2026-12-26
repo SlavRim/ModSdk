@@ -4,9 +4,22 @@
 
 - `defaultVersion`
 - one entry per supported game version with `targetFramework`, `refPackage`,
-  `executable`, `managedSubdir`, `localRefsSupported`, and `experimental`.
+  `executable`, `managedSubdir`, `localRefsSupported`, `experimental`, and optionally
+  `harmony`.
 
 Add a version with `rim-mod-tool add-version` (see the [command reference](cli.md)).
+
+## Harmony
+
+`harmony` is the `Lib.Harmony` NuGet version for that game version, for
+example `2.2.*` for 1.3 and 1.4, `2.3.*` for 1.5, `2.4.*` for 1.6 and `3.*-*` for 1.7.
+A mod opts in with `<Harmony>true</Harmony>` in its project; the SDK then adds the
+package reference for the version being built (compile-only, so `0Harmony.dll` is not
+shipped).
+
+A version without `harmony` uses the one of the lowest game version that states it, so a
+newly added `1.8` gets `2.2.*` until you set it. `add-version --harmony` sets it, and
+defaults to the newest existing version's.
 
 ## Generated files
 

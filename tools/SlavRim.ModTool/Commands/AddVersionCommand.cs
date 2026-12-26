@@ -27,6 +27,12 @@ public static class AddVersionCommand
         HelpName = "TFM",
     };
 
+    private static readonly Option<string?> Harmony = new("--harmony")
+    {
+        Description = "Lib.Harmony version for this game version, for example 3.*-*. Defaults to the newest existing version's.",
+        HelpName = "VERSION",
+    };
+
     private static readonly Option<string?> Executable = new("--executable")
     {
         Description = "Windows game executable. Defaults to the newest existing version's.",
@@ -56,7 +62,7 @@ public static class AddVersionCommand
 
     public static Command Create() =>
         new Command("add-version", "Add a game version to versions.json and regenerate the derived files.")
-            .With(Version, RefPackage, TargetFramework, Executable, ManagedSubdir, LocalRefs, Experimental, MakeDefault)
+            .With(Version, RefPackage, Harmony, TargetFramework, Executable, ManagedSubdir, LocalRefs, Experimental, MakeDefault)
             .WithAction(Run);
 
     private static int Run(ParseResult result)
@@ -82,6 +88,7 @@ public static class AddVersionCommand
             Version = version,
             TargetFramework = result.GetValue(TargetFramework) ?? latest.TargetFramework,
             RefPackage = result.GetValue(RefPackage)!,
+            Harmony = result.GetValue(Harmony) ?? latest.Harmony,
             Executable = result.GetValue(Executable) ?? latest.Executable,
             ManagedSubdir = result.GetValue(ManagedSubdir) ?? latest.ManagedSubdir,
             LocalRefsSupported = result.GetValue(LocalRefs),

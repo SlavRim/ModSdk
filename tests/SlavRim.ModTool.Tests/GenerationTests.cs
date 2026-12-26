@@ -30,6 +30,36 @@ public class GenerationTests
     }
 
     [Fact]
+    public void VersionSelection_UsesTheStatedHarmonyOrTheLowestStatedOne()
+    {
+        using var mod = new TestMod("1.3", "1.5", "1.7", "1.8");
+        mod.Table.Get("1.5").Harmony = "2.3.*";
+        mod.Table.Get("1.7").Harmony = "3.*-*";
+        mod.Table.Get("1.3").Harmony = null;
+
+        var document = XDocument.Parse(VersionSelectionGenerator.Generate(mod.Table));
+        string Harmony(string version) => document
+            .Descendants("When")
+            .Single(when => when.Attribute("Condition")!.Value.Contains($"'{version}'"))
+            .Descendants("RimWorldHarmonyVersion")
+            .Single()
+            .Value;
+
+        Assert.Equal("2.3.*", Harmony("1.5"));
+        Assert.Equal("3.*-*", Harmony("1.7"));
+        // 1.3 and 1.8 state none: the lowest stated version (1.5's) applies.
+        Assert.Equal("2.3.*", Harmony("1.3"));
+        Assert.Equal("2.3.*", Harmony("1.8"));
+    }
+
+    [Fact]
+    public void VersionSelection_FallsBackWhenNoVersionStatesHarmony()
+    {
+        using var mod = new TestMod("1.6");
+        Assert.Equal(VersionTable.FallbackHarmonyVersion, mod.Table.HarmonyVersionFor(mod.Table.Get("1.6")));
+    }
+
+    [Fact]
     public void Sync_CheckReportsStaleFilesWithoutWriting()
     {
         using var mod = new TestMod("1.6", "1.7");

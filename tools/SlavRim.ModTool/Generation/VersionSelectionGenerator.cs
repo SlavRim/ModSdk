@@ -19,6 +19,7 @@ public static class VersionSelectionGenerator
                         "PropertyGroup",
                         new XElement("RimWorldTargetFramework", version.TargetFramework),
                         new XElement("RimWorldRefVersion", version.RefPackage),
+                        new XElement("RimWorldHarmonyVersion", table.HarmonyVersionFor(version)),
                         new XElement("RimWorldExecutable", version.Executable),
                         new XElement("RimWorldManagedSubdir", version.ManagedSubdir),
                         new XElement("RimWorldLocalRefsSupported", version.LocalRefsSupported ? "true" : "false"),
