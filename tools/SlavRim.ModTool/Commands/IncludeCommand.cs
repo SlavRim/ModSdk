@@ -18,13 +18,13 @@ public static class IncludeCommand
         new Command("include", $"Download the ExampleMod workflows ({string.Join(", ", ExampleModSync.Workflows.Select(ExampleModSync.ShortName))}), {ExampleModSync.Agents} or {ExampleModSync.EditorConfig} the mod does not have " +
                                $"({ExampleModSync.Agents} with the mod's names), so sync keeps them current from then on. A file the mod already has is left as it is.")
             .With(Files)
-            .WithAction(result => Run(CommonOptions.Repo(result), result.GetValue(Files)!, ExampleModSync.Download));
+            .WithAction(result => Run(CommonOptions.Repo(result), result.GetValue(Files)!, ExampleModSync.Download, ExampleModSync.InstallFormatToolIfNeeded));
 
-    public static int Run(RepoLayout repo, IReadOnlyList<string> files, Func<string, string> download)
+    public static int Run(RepoLayout repo, IReadOnlyList<string> files, Func<string, string> download, Action<RepoLayout>? installFormatTool = null)
     {
         // Resolve every name first, so a typo changes nothing.
         var resolved = ExampleModSync.Resolve(files);
-        var added = ExampleModSync.Include(repo, resolved, download);
+        var added = ExampleModSync.Include(repo, resolved, download, installFormatTool);
 
         foreach (var file in resolved)
         {

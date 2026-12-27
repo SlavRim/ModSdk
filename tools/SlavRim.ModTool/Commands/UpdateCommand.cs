@@ -51,7 +51,8 @@ public static class UpdateCommand
     };
 
     public static Command Create() =>
-        new Command("update", $"Pin the latest listed {SdkPackageId} in global.json and {ToolPackageId} in the local tool manifest, creating either file when missing, then run sync.")
+        new Command("update", $"Pin the latest listed {SdkPackageId} in global.json and {ToolPackageId} in the local tool manifest, creating either file when missing, then run sync. A mod with a .editorconfig also gets the JetBrains " +
+                                      $"{ExampleModSync.FormatToolId} local tool (for dotnet jb cleanupcode) when it has none; --no-restore skips that.")
             .With(Check, NoRestore, NoSync, PackageVersion, Global, CommonOptions.Dotnet)
             .WithAction(Run);
 
@@ -133,6 +134,11 @@ public static class UpdateCommand
         {
             Console.WriteLine("Syncing generated files:");
             SyncCommand.Run(repo, check: false, force: false, ExampleModSync.Download);
+        }
+
+        if (!result.GetValue(NoRestore))
+        {
+            ExampleModSync.InstallFormatToolIfNeeded(repo);
         }
 
         if (global)

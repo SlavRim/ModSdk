@@ -136,7 +136,9 @@ of ExampleMod and the mods built from it (4-space indent in every file type, and
 braces, `var`, file-scoped namespaces and no braces around single statements),
 which `sync` copies as it is from
 [ExampleMod](https://github.com/SlavRim/ExampleMod/blob/main/.editorconfig). Put rules for one mod
-in `src/.editorconfig` rather than in the synced file: it applies on top of it. As with the workflows, a mod without
+in `src/.editorconfig` rather than in the synced file: it applies on top of it. `rim-mod-tool update` (and `include editorconfig`) also adds
+JetBrains' `jb` tool to the mod's tool manifest when missing (for `dotnet jb cleanupcode`, which wraps and aligns
+code as the file asks and `dotnet format` cannot). As with the workflows, a mod without
 `AGENTS.md` or `.editorconfig` does not get one from `sync`: `rim-mod-tool include agents` adds it (and
 `include editorconfig`, `include workflows`, or `include build`, the others), after which `sync` keeps it
 current. `include` leaves a file the mod already has as it is, and adds nothing when a download fails.

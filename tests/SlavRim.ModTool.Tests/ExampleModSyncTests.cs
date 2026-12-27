@@ -276,6 +276,20 @@ public class ExampleModSyncTests
     }
 
     [Fact]
+    public void Include_InstallsTheFormatToolOnlyWhenItAddsTheEditorConfig()
+    {
+        var (mod, repo) = ModWith();
+        using var _ = mod;
+        var installs = 0;
+
+        Assert.Single(ExampleModSync.Include(repo, [ExampleModSync.EditorConfig], _ => UpstreamEditorConfig, _ => installs++));
+        Assert.Equal(1, installs);
+
+        Assert.Empty(ExampleModSync.Include(repo, [ExampleModSync.EditorConfig], _ => UpstreamEditorConfig, _ => installs++));
+        Assert.Equal(1, installs);
+    }
+
+    [Fact]
     public void Sync_DoesNotAddEditorConfigOrUpdateItFromSomethingElse()
     {
         var (mod, repo) = ModWith();

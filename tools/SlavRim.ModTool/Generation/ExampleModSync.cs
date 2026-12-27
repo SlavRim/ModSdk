@@ -35,6 +35,14 @@ public static class ExampleModSync
     /// <summary>Every file synced, by file name.</summary>
     public static readonly IReadOnlyList<string> Files = [.. Workflows, Agents, EditorConfig];
 
+    /// <summary>
+    /// The tool that applies the <c>.editorconfig</c> wrapping and alignment rules <c>dotnet format</c> cannot
+    /// (<c>dotnet jb cleanupcode</c>), as ExampleMod's tool manifest has it.
+    /// </summary>
+    public const string FormatToolId = "JetBrains.ReSharper.GlobalTools";
+
+    public const string FormatToolCommand = "jb";
+
     /// <summary>ExampleMod's default branch, which the files come from.</summary>
     public const string SourceBaseUrl = "https://raw.githubusercontent.com/SlavRim/ExampleMod/HEAD/";
 
@@ -129,12 +137,50 @@ public static class ExampleModSync
     }
 
     /// <summary>
+    /// Adds <see cref="FormatToolId"/> to the mod's local tools with <c>dotnet tool install</c>, unless the mod
+    /// has it at any version, so the <c>.editorconfig</c> it came with can be applied. A failure is a warning.
+    /// </summary>
+    public static void InstallFormatToolIfNeeded(RepoLayout repo)
+    {
+        if (!File.Exists(PathIn(repo, EditorConfig)) || IsIgnored(repo, EditorConfig))
+        {
+            return;
+        }
+
+        var dotnet = DotnetLocator.Resolve(null);
+        try
+        {
+            var (listExit, listed, _) = ProcessRunner.Capture(dotnet, ["tool", "list", "--local"], repo.Root);
+            if (listExit == 0 && listed.Contains(FormatToolId, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            // Not captured: the package is large, so the download's progress must show rather than look like a hang.
+            Console.WriteLine($"Installing {FormatToolId} (a large package, this can take a few minutes)...");
+            var exitCode = ProcessRunner.Run(
+                dotnet,
+                ["tool", "install", FormatToolId, "--local", "--create-manifest-if-needed"],
+                repo.Root);
+            if (exitCode != 0)
+            {
+                Console.Error.WriteLine($"warning: {FormatToolId} was not added to the tool manifest (dotnet tool install exited with {exitCode}).");
+            }
+        }
+        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Console.Error.WriteLine($"warning: {FormatToolId} was not added to the tool manifest: {exception.Message}");
+        }
+    }
+
+    /// <summary>
     /// Downloads each of <paramref name="files"/> the mod lacks and writes it, so sync keeps it current from
     /// then on; a file the mod already has is left as it is. Every file is downloaded before any is written,
     /// so a failure adds nothing.
     /// </summary>
+    /// <param name="installFormatTool">Adds the format tool when .editorconfig is written; null does not.</param>
     /// <returns>The files added, by file name.</returns>
-    public static IReadOnlyList<string> Include(RepoLayout repo, IEnumerable<string> files, Func<string, string> download)
+    public static IReadOnlyList<string> Include(RepoLayout repo, IEnumerable<string> files, Func<string, string> download, Action<RepoLayout>? installFormatTool = null)
     {
         var missing = files.Distinct().Where(file => !File.Exists(PathIn(repo, file))).ToList();
         var contents = missing.Select(file =>
@@ -145,6 +191,10 @@ public static class ExampleModSync
         for (var i = 0; i < missing.Count; i++)
         {
             writer.Write(PathIn(repo, missing[i]), contents[i]);
+            if (missing[i] == EditorConfig)
+            {
+                installFormatTool?.Invoke(repo);
+            }
         }
 
         return missing;
