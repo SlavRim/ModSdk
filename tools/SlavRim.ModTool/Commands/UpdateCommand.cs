@@ -3,6 +3,7 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using SlavRim.ModTool.Cli;
+using SlavRim.ModTool.Generation;
 using SlavRim.ModTool.Infrastructure;
 using SlavRim.ModTool.Models;
 
@@ -30,6 +31,11 @@ public static class UpdateCommand
         Description = "Do not run dotnet tool restore after updating the tool manifest.",
     };
 
+    private static readonly Option<bool> NoSync = new("--no-sync")
+    {
+        Description = "Do not run sync after updating the pins.",
+    };
+
     private static readonly Option<string?> PackageVersion = new("--package-version")
     {
         Description = $"Pin exactly this version of both {SdkPackageId} and {ToolPackageId} instead of the latest on NuGet, " +
@@ -45,8 +51,8 @@ public static class UpdateCommand
     };
 
     public static Command Create() =>
-        new Command("update", $"Pin the latest listed {SdkPackageId} in global.json and {ToolPackageId} in the local tool manifest, creating either file when missing.")
-            .With(Check, NoRestore, PackageVersion, Global, CommonOptions.Dotnet)
+        new Command("update", $"Pin the latest listed {SdkPackageId} in global.json and {ToolPackageId} in the local tool manifest, creating either file when missing, then run sync.")
+            .With(Check, NoRestore, NoSync, PackageVersion, Global, CommonOptions.Dotnet)
             .WithAction(Run);
 
     private static int Run(ParseResult result)
@@ -121,6 +127,12 @@ public static class UpdateCommand
             {
                 RestoreTools(repo, CommonOptions.DotnetPath(result));
             }
+        }
+
+        if (!result.GetValue(NoSync) && File.Exists(repo.VersionsFile))
+        {
+            Console.WriteLine("Syncing generated files:");
+            SyncCommand.Run(repo, check: false, force: false, ExampleModSync.Download);
         }
 
         if (global)

@@ -71,7 +71,7 @@ dotnet build src/MyMod.csproj -p:PublicizeGameAssemblies=false
 dotnet tool install -g SlavRim.ModTool
 ```
 
-To update the pinned SDK and tool versions later (`-g` also updates the global tool):
+To update later, use `update` (recommended): it updates the pinned SDK and tool versions and then runs `sync` (`-g` also updates the global tool; `--no-sync` skips the sync):
 
 ```powershell
 rim-mod-tool update -g
@@ -117,7 +117,7 @@ through the Actions variable `SDK_UPDATE_CHECK`:
 
 See [ExampleMod's README](https://github.com/SlavRim/ExampleMod#ci). Set the variable once for an
 organization to cover every mod. Without it, run the workflow by hand to check, and
-`rim-mod-tool update` (then `sync` and `verify`) to update.
+`rim-mod-tool update` (recommended; it runs `sync`, then run `verify`) to update.
 
 `rim-mod-tool sync` keeps the workflows themselves current: it replaces the mod's
 `.github/workflows/sdk-update.yml` and `build.yml` with the latest ones from
@@ -131,14 +131,19 @@ for the release are not undone; the next update syncs them.
 `sync` likewise replaces the mod's `AGENTS.md` (instructions for AI coding agents) with
 [ExampleMod's](https://github.com/SlavRim/ExampleMod/blob/main/AGENTS.md), with `ExampleMod`
 replaced by the mod's project file, solution, build folder and mod name; lines naming the
-solution are dropped when the mod has none. As with the workflows, a mod without `AGENTS.md`
-does not get one from `sync`: `rim-mod-tool include agents` adds it (and `include workflows`, or
-`include build`, the workflows), after which `sync` keeps it current. `include` leaves a file the mod
-already has as it is, and adds nothing when a download fails.
+solution are dropped when the mod has none. The same goes for `.editorconfig`, the code style
+of ExampleMod and the mods built from it (4-space indent in every file type, and in C# Allman
+braces, `var`, file-scoped namespaces and no braces around single statements),
+which `sync` copies as it is from
+[ExampleMod](https://github.com/SlavRim/ExampleMod/blob/main/.editorconfig). Put rules for one mod
+in `src/.editorconfig` rather than in the synced file: it applies on top of it. As with the workflows, a mod without
+`AGENTS.md` or `.editorconfig` does not get one from `sync`: `rim-mod-tool include agents` adds it (and
+`include editorconfig`, `include workflows`, or `include build`, the others), after which `sync` keeps it
+current. `include` leaves a file the mod already has as it is, and adds nothing when a download fails.
 
 To keep a customized file, add an empty ignore file named after it to the mod's root:
-`sdk-update.ignore` keeps `sdk-update.yml`, `build.ignore` keeps `build.yml`, and
-`AGENTS.ignore` keeps `AGENTS.md`. `sync` then leaves that file alone, locally and in the
+`sdk-update.ignore` keeps `sdk-update.yml`, `build.ignore` keeps `build.yml`,
+`AGENTS.ignore` keeps `AGENTS.md`, and `editorconfig.ignore` keeps `.editorconfig`. `sync` then leaves that file alone, locally and in the
 update job (commit the ignore file). `rim-mod-tool ignore workflows agents` creates them
 (`workflows` stands for both workflows; `ignore build` names one); `ignore -r build` (`--remove`) deletes one again. Otherwise do not edit these files by
 hand, since `sync` overwrites them. A failed download (offline) is only a warning, and
@@ -147,5 +152,5 @@ files, `sync` never touches them, so its own changes are not overwritten.
 
 An `sdk-update.yml` from before this feature keeps the workflows as they are inside GitHub
 Actions: its update job cannot leave workflow changes out of its PR when the token may not
-push them. Run `rim-mod-tool sync` locally once and commit the new workflows; later updates
-keep them current. `AGENTS.md` is still updated there.
+push them. Run `rim-mod-tool update` locally once and commit the new workflows; later updates
+keep them current. `AGENTS.md` and `.editorconfig` are still updated there.

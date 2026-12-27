@@ -41,7 +41,8 @@ under `Assets/`, for example a mod built with an earlier version of this SDK) an
    ```
 
    - `update` pins the latest SDK and tool in `global.json` and
-     `.config/dotnet-tools.json`, creating them when missing.
+     `.config/dotnet-tools.json`, creating them when missing, then runs `sync`
+     (skip with `--no-sync`).
    - `setup` switches the project to `Sdk="SlavRim.ModSdk"` if needed and writes the
      local game paths and launch settings.
    - `sync` regenerates the files listed under [What gets regenerated](#what-gets-regenerated),
@@ -89,6 +90,7 @@ old mod had.
    | `src/ExampleMod.csproj` | Rename to `src/MyMod.csproj`. Set `<ModName>`, `<RootNamespace>`, and `<PackageId>` (your RimWorld packageId, for example `Author.MyMod`) |
    | `ExampleMod.slnx` | Rename to `MyMod.slnx` and change its `<Project Path="src/ExampleMod.csproj" />` to `src/MyMod.csproj` |
    | `Assets/About/About.xml` | Replaced by yours in step 4. If you keep this one, change `<name>` and `<author>`; `packageId` is set from `<PackageId>` by `sync` |
+   | `.editorconfig` | Generic code style, kept current by `sync` from ExampleMod's. Keep it as it is (rules for your mod only go in `src/.editorconfig`), or keep your own with `rim-mod-tool ignore editorconfig` |
    | `README.md`, `AGENTS.md` | Replace `README.md` with your mod's. `AGENTS.md` (instructions for AI coding agents) is generic: `sync` keeps it current with ExampleMod's, with `ExampleMod` replaced by your project, solution and mod names. Delete it (and its `<File Path="AGENTS.md" />` line in the solution), or keep your own edits with `rim-mod-tool ignore agents` |
 
 3. **Remove the example content**: `src/Mod.cs`, `src/Definitions.cs`, `src/Translations.cs`,

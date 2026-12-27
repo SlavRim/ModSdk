@@ -15,7 +15,7 @@ public static class IncludeCommand
     };
 
     public static Command Create() =>
-        new Command("include", $"Download the ExampleMod workflows ({string.Join(", ", ExampleModSync.Workflows.Select(ExampleModSync.ShortName))}) or {ExampleModSync.Agents} the mod does not have " +
+        new Command("include", $"Download the ExampleMod workflows ({string.Join(", ", ExampleModSync.Workflows.Select(ExampleModSync.ShortName))}), {ExampleModSync.Agents} or {ExampleModSync.EditorConfig} the mod does not have " +
                                $"({ExampleModSync.Agents} with the mod's names), so sync keeps them current from then on. A file the mod already has is left as it is.")
             .With(Files)
             .WithAction(result => Run(CommonOptions.Repo(result), result.GetValue(Files)!, ExampleModSync.Download));

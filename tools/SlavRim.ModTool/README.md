@@ -35,8 +35,8 @@ command's options. Unknown options are errors.
 
 ```text
 sync            regenerate files derived from versions.json and the project
-ignore          keep ExampleMod workflows (sdk-update, build) or AGENTS.md from being replaced by sync
-include         add the ExampleMod workflows or AGENTS.md a mod lacks, which sync then keeps current
+ignore          keep ExampleMod workflows (sdk-update, build), AGENTS.md or .editorconfig from being replaced by sync
+include         add the ExampleMod workflows, AGENTS.md or .editorconfig a mod lacks, which sync then keeps current
 pull-description  read the Steam Workshop description, convert it to Markdown and put it in README.md
 add-version     add a game version to versions.json
 update          pin the latest SlavRim.ModSdk and SlavRim.ModTool
@@ -88,6 +88,7 @@ Workshop converted to Steam BBCode (with `--create` or `--sync-metadata`).
 versions and updates `global.json` and the local tool manifest, creating them when
 missing. It does not downgrade a pin that is already newer than the latest published
 version.
+After updating the pins, `update` runs `sync` (when `versions.json` exists); `--no-sync` skips it.
 
 Use `update --check` in CI to fail when the pins are out of date.
 

@@ -47,10 +47,10 @@ Run the tool from source against a mod with `--root`:
 dotnet run --project tools/SlavRim.ModTool -- sync --root ExampleMod
 ```
 
-`sync` replaces a mod's `sdk-update.yml`, `build.yml` and `AGENTS.md` with the ones on
+`sync` replaces a mod's `sdk-update.yml`, `build.yml`, `AGENTS.md` and `.editorconfig` with the ones on
 ExampleMod's `main`, ExampleMod's own included. While changing them in ExampleMod, push them
-before running `sync`, or add `sdk-update.ignore` / `build.ignore` / `AGENTS.ignore` (without
-committing them) to keep the local edits. Write `AGENTS.md` with the `ExampleMod` names
+before running `sync`, or add `sdk-update.ignore` / `build.ignore` / `AGENTS.ignore` / `editorconfig.ignore`
+(without committing them) to keep the local edits. Write `AGENTS.md` with the `ExampleMod` names
 (`src/ExampleMod.csproj`, `ExampleMod.slnx`, `build/ExampleMod/`): `sync` replaces them with
 each mod's.
 

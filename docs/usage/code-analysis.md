@@ -11,6 +11,11 @@ Turn a rule off, or change its severity, like any compiler warning: in `.editorc
 (`dotnet_diagnostic.SRSDK001.severity = none`), with `<NoWarn>$(NoWarn);SRSDK001</NoWarn>`
 in the project, or for one place with `#pragma warning disable SRSDK001`.
 
+The SDK also builds with `EnforceCodeStyleInBuild`, so the code style rules of the synced
+`.editorconfig` (`IDE...` diagnostics, such as `IDE0007` for `var` or `IDE0011` for braces) are reported
+as build warnings. Turn them off with `<EnforceCodeStyle>false</EnforceCodeStyle>` in the project, or
+lower one rule's severity in `src/.editorconfig`.
+
 ## SRSDK001: translation key literal
 
 Declare each translation key once, in a class named `Translations`, and use its members

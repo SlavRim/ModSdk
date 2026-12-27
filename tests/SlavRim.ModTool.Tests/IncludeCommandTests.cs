@@ -9,10 +9,14 @@ public class IncludeCommandTests
 {
     private const string Agents = "# AGENTS.md\n\nRun `rim-mod-tool sync`.\n\n    dotnet build src/ExampleMod.csproj\n";
 
-    private static string Download(string file) =>
-        file == ExampleModSync.Agents
-            ? Agents
-            : $"name: {ExampleModSync.ShortName(file)}\njobs: {{}}\n";
+    private const string EditorConfig = "root = true\n\n[*.cs]\ncsharp_prefer_braces = false\n";
+
+    private static string Download(string file) => file switch
+    {
+        ExampleModSync.Agents => Agents,
+        ExampleModSync.EditorConfig => EditorConfig,
+        _ => $"name: {ExampleModSync.ShortName(file)}\njobs: {{}}\n",
+    };
 
     [Fact]
     public void Include_AddsMissingFilesWithTheModsNames()
@@ -27,6 +31,21 @@ public class IncludeCommandTests
             File.ReadAllText(ExampleModSync.PathIn(repo, ExampleModSync.Agents)).Replace("\r\n", "\n"));
         Assert.Equal(Download(ExampleModSync.Build), File.ReadAllText(ExampleModSync.PathIn(repo, ExampleModSync.Build)).Replace("\r\n", "\n"));
         Assert.False(File.Exists(ExampleModSync.PathIn(repo, ExampleModSync.SdkUpdate)));
+    }
+
+    [Theory]
+    [InlineData("editorconfig")]
+    [InlineData("style")]
+    [InlineData(".editorconfig")]
+    public void Include_AddsEditorConfigAsDownloaded(string name)
+    {
+        using var mod = new TestMod("1.6");
+        var repo = RepoLayout.Discover(mod.Root);
+
+        Assert.Equal(0, IncludeCommand.Run(repo, [name], Download));
+
+        Assert.Equal(EditorConfig, File.ReadAllText(ExampleModSync.PathIn(repo, ExampleModSync.EditorConfig)).Replace("\r\n", "\n"));
+        Assert.False(File.Exists(ExampleModSync.PathIn(repo, ExampleModSync.Agents)));
     }
 
     [Fact]

@@ -27,7 +27,7 @@ public class UpdateTests
             }
             """);
 
-        Assert.Equal(0, Run($"update --package-version 1.2.3-ci.4 --no-restore --root \"{mod.Root}\""));
+        Assert.Equal(0, Run($"update --package-version 1.2.3-ci.4 --no-restore --no-sync --root \"{mod.Root}\""));
 
         Assert.Equal("1.2.3-ci.4", SdkPin(mod));
         Assert.Equal("1.2.3-ci.4", ToolPin(mod));
@@ -38,8 +38,8 @@ public class UpdateTests
     public void PackageVersion_CanDowngrade()
     {
         using var mod = new TestMod("1.7");
-        Assert.Equal(0, Run($"update --package-version 2.0.0 --no-restore --root \"{mod.Root}\""));
-        Assert.Equal(0, Run($"update --package-version 1.0.0 --no-restore --root \"{mod.Root}\""));
+        Assert.Equal(0, Run($"update --package-version 2.0.0 --no-restore --no-sync --root \"{mod.Root}\""));
+        Assert.Equal(0, Run($"update --package-version 1.0.0 --no-restore --no-sync --root \"{mod.Root}\""));
 
         Assert.Equal("1.0.0", SdkPin(mod));
         Assert.Equal("1.0.0", ToolPin(mod));
@@ -49,7 +49,7 @@ public class UpdateTests
     public void PackageVersion_CheckComparesExactly()
     {
         using var mod = new TestMod("1.7");
-        Assert.Equal(0, Run($"update --package-version 1.0.0 --no-restore --root \"{mod.Root}\""));
+        Assert.Equal(0, Run($"update --package-version 1.0.0 --no-restore --no-sync --root \"{mod.Root}\""));
 
         Assert.Equal(0, Run($"update --check --package-version 1.0.0 --root \"{mod.Root}\""));
         Assert.Equal(1, Run($"update --check --package-version 0.9.0 --root \"{mod.Root}\""));
@@ -64,7 +64,7 @@ public class UpdateTests
     {
         using var mod = new TestMod("1.7");
 
-        Assert.Equal(1, Run($"update --package-version \"{version}\" --no-restore --root \"{mod.Root}\""));
+        Assert.Equal(1, Run($"update --package-version \"{version}\" --no-restore --no-sync --root \"{mod.Root}\""));
         Assert.False(File.Exists(mod.PathOf("global.json")));
     }
 

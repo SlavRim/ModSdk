@@ -22,6 +22,15 @@
 	</PropertyGroup>
 
 	<!--
+		Reports the .editorconfig code style rules as build warnings, so CLI builds (and agents) see
+		them. EnforceCodeStyle=false opts out. Set here, not in Sdk.props, so the project's value is seen.
+	-->
+	<PropertyGroup>
+		<EnforceCodeStyle Condition="'$(EnforceCodeStyle)' == ''">true</EnforceCodeStyle>
+		<EnforceCodeStyleInBuild Condition="'$(EnforceCodeStyleInBuild)' == ''">$(EnforceCodeStyle)</EnforceCodeStyleInBuild>
+	</PropertyGroup>
+
+	<!--
 		Deterministic output paths. The compiler embeds the source and PDB paths in the PDB and
 		the DLL. Mapping the mod root to /_/, and the NuGet package folder (Krafs.Publicizer
 		compiles a source file from it) to /_nuget/, makes a build independent of where the mod

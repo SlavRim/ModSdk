@@ -22,6 +22,17 @@ public class ExampleModSyncTests
 
         """;
 
+    private const string UpstreamEditorConfig = "root = true\n\n[*]\nindent_size = 4\n\n[*.cs]\ncsharp_prefer_braces = false\n";
+
+    private const string LocalEditorConfig = "root = true\n\n[*]\nindent_size = 2\n\n[*.cs]\n";
+
+    private static string UpstreamFile(string file) => file switch
+    {
+        ExampleModSync.Agents => UpstreamAgents,
+        ExampleModSync.EditorConfig => UpstreamEditorConfig,
+        _ => Upstream(file),
+    };
+
     // The local sdk-update copy carries the marker, so the tests behave the same in GitHub Actions.
     private static string Local(string workflow) =>
         $"name: {Path.GetFileNameWithoutExtension(workflow)}\njobs: {{}}\n# workflow_changed=false\n";
@@ -91,11 +102,13 @@ public class ExampleModSyncTests
     [InlineData("sdk-update.yml", "sdk-update.ignore")]
     [InlineData("build.yml", "build.ignore")]
     [InlineData("AGENTS.md", "AGENTS.ignore")]
+    [InlineData(".editorconfig", "editorconfig.ignore")]
     public void Sync_KeepsAFileThatHasAnIgnoreFile(string ignored, string ignoreFile)
     {
         var (mod, repo) = ModWith(ExampleModSync.SdkUpdate, ExampleModSync.Build);
         using var _ = mod;
         mod.Write(ExampleModSync.Agents, "# AGENTS.md\n\nlocal\n");
+        mod.Write(ExampleModSync.EditorConfig, LocalEditorConfig);
         var local = Read(repo, ignored);
         Assert.Equal(ignoreFile, ExampleModSync.IgnoreFileName(ignored));
         mod.Write(ignoreFile, "");
@@ -104,14 +117,14 @@ public class ExampleModSyncTests
         Assert.Equal(0, SyncCommand.Run(repo, check: false, downloadExampleModFile: file =>
         {
             downloaded.Add(file);
-            return file == ExampleModSync.Agents ? UpstreamAgents : Upstream(file);
+            return UpstreamFile(file);
         }));
 
         Assert.Equal(ExampleModSync.Files.Where(file => file != ignored), downloaded);
         Assert.Equal(local, Read(repo, ignored));
-        foreach (var synced in ExampleModSync.Workflows.Where(file => file != ignored))
+        foreach (var synced in ExampleModSync.Files.Where(file => file != ignored && file != ExampleModSync.Agents))
         {
-            Assert.Equal(Upstream(synced), Read(repo, synced));
+            Assert.Equal(UpstreamFile(synced), Read(repo, synced));
         }
     }
 
@@ -121,6 +134,7 @@ public class ExampleModSyncTests
         var (mod, repo) = ModWith(ExampleModSync.SdkUpdate, ExampleModSync.Build);
         using var _ = mod;
         mod.Write(ExampleModSync.Agents, "# AGENTS.md\n\nlocal\n");
+        mod.Write(ExampleModSync.EditorConfig, LocalEditorConfig);
         File.WriteAllText(
             mod.PathOf("src", "TestMod.csproj"),
             "<Project Sdk=\"SlavRim.ModSdk\"><PropertyGroup><ModName>ExampleMod</ModName></PropertyGroup></Project>");
@@ -130,13 +144,14 @@ public class ExampleModSyncTests
         Assert.Equal(0, SyncCommand.Run(repo, check: false, downloadExampleModFile: file =>
         {
             downloaded.Add(file);
-            return file == ExampleModSync.Agents ? UpstreamAgents : Upstream(file);
+            return UpstreamFile(file);
         }));
 
         Assert.Empty(downloaded);
         Assert.Equal(Local(ExampleModSync.SdkUpdate), Read(repo, ExampleModSync.SdkUpdate));
         Assert.Equal(Local(ExampleModSync.Build), Read(repo, ExampleModSync.Build));
         Assert.Equal("# AGENTS.md\n\nlocal\n", Read(repo, ExampleModSync.Agents));
+        Assert.Equal(LocalEditorConfig, Read(repo, ExampleModSync.EditorConfig));
     }
 
     [Fact]
@@ -246,5 +261,60 @@ public class ExampleModSyncTests
         var text = File.ReadAllText(path);
         Assert.True(ExampleModSync.LooksLikeAgents(text));
         Assert.Equal(text.Replace("\r\n", "\n"), ExampleModSync.AdaptAgents(text, RepoLayout.Discover(SdkRepo.ExampleMod)));
+    }
+
+    [Fact]
+    public void Sync_UpdatesEditorConfigAsDownloaded()
+    {
+        var (mod, repo) = ModWith();
+        using var _ = mod;
+        mod.Write(ExampleModSync.EditorConfig, LocalEditorConfig);
+
+        Assert.Equal(0, SyncCommand.Run(repo, check: false, downloadExampleModFile: _ => UpstreamEditorConfig));
+
+        Assert.Equal(UpstreamEditorConfig, Read(repo, ExampleModSync.EditorConfig).Replace("\r\n", "\n"));
+    }
+
+    [Fact]
+    public void Sync_DoesNotAddEditorConfigOrUpdateItFromSomethingElse()
+    {
+        var (mod, repo) = ModWith();
+        using var _ = mod;
+        var downloaded = new List<string>();
+
+        Assert.Equal(0, SyncCommand.Run(repo, check: false, downloadExampleModFile: file =>
+        {
+            downloaded.Add(file);
+            return UpstreamEditorConfig;
+        }));
+        Assert.Empty(downloaded);
+        Assert.False(File.Exists(ExampleModSync.PathIn(repo, ExampleModSync.EditorConfig)));
+
+        mod.Write(ExampleModSync.EditorConfig, LocalEditorConfig);
+        Assert.Equal(0, SyncCommand.Run(repo, check: false, downloadExampleModFile: _ => "<html>404</html>"));
+        // Another editorconfig, not ExampleMod's top-level one, is not it either.
+        Assert.Equal(0, SyncCommand.Run(repo, check: false, downloadExampleModFile: _ => "[*]\nindent_size = 8\n"));
+        Assert.Equal(LocalEditorConfig, Read(repo, ExampleModSync.EditorConfig));
+    }
+
+    [Fact]
+    public void ExampleModEditorConfig_IsRecognized()
+    {
+        var path = Path.Combine(SdkRepo.ExampleMod, ExampleModSync.EditorConfig);
+        if (!File.Exists(path))
+        {
+            return; // The submodule is not checked out, or has no .editorconfig yet.
+        }
+
+        Assert.True(ExampleModSync.LooksLikeEditorConfig(File.ReadAllText(path)));
+    }
+
+    [Fact]
+    public void ShortName_DropsTheLeadingDotAndTheExtension()
+    {
+        Assert.Equal(
+            ["sdk-update", "build", "AGENTS", "editorconfig"],
+            ExampleModSync.Files.Select(ExampleModSync.ShortName));
+        Assert.Equal("editorconfig.ignore", ExampleModSync.IgnoreFileName(ExampleModSync.EditorConfig));
     }
 }

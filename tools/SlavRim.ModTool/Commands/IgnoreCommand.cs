@@ -20,7 +20,7 @@ public static class IgnoreCommand
     };
 
     public static Command Create() =>
-        new Command("ignore", $"Keep the ExampleMod workflows ({string.Join(", ", ExampleModSync.Workflows.Select(ExampleModSync.ShortName))}) or {ExampleModSync.Agents} from being replaced by sync, " +
+        new Command("ignore", $"Keep the ExampleMod workflows ({string.Join(", ", ExampleModSync.Workflows.Select(ExampleModSync.ShortName))}), {ExampleModSync.Agents} or {ExampleModSync.EditorConfig} from being replaced by sync, " +
                               $"by creating their ignore files in the mod root ({string.Join(", ", ExampleModSync.Files.Select(ExampleModSync.IgnoreFileName))}).")
             .With(Files, Remove)
             .WithAction(result => Run(CommonOptions.Repo(result), result.GetValue(Files)!, result.GetValue(Remove)));

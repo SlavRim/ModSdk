@@ -14,6 +14,11 @@ public class IgnoreCommandTests
     [InlineData(".github/workflows/sdk-update.yml", "sdk-update.yml")]
     [InlineData("agents", "AGENTS.md")]
     [InlineData("AGENTS.md", "AGENTS.md")]
+    [InlineData("editorconfig", ".editorconfig")]
+    [InlineData("EditorConfig", ".editorconfig")]
+    [InlineData("style", ".editorconfig")]
+    [InlineData("Style", ".editorconfig")]
+    [InlineData(".editorconfig", ".editorconfig")]
     public void Resolve_AcceptsNamesFileNamesAndPaths(string name, string expected) =>
         Assert.Equal([expected], ExampleModSync.Resolve(name));
 
@@ -44,6 +49,10 @@ public class IgnoreCommandTests
         Assert.Equal(0, IgnoreCommand.Run(repo, ["agents"]));
         Assert.True(ExampleModSync.IsIgnored(repo, ExampleModSync.Agents));
         Assert.True(File.Exists(mod.PathOf("AGENTS.ignore")));
+
+        Assert.Equal(0, IgnoreCommand.Run(repo, ["editorconfig"]));
+        Assert.True(ExampleModSync.IsIgnored(repo, ExampleModSync.EditorConfig));
+        Assert.True(File.Exists(mod.PathOf("editorconfig.ignore")));
 
         // Again is fine.
         Assert.Equal(0, IgnoreCommand.Run(repo, ["build"]));

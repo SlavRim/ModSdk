@@ -20,7 +20,7 @@ public static class SyncCommand
 
     public static Command Create() =>
         new Command("sync", "Regenerate the files derived from versions.json, the project and the README: Generated/*.g.props, LoadFolders.xml, About.xml supportedVersions, packageId, url (from the git upstream remote, or origin) and description, solution configurations, and the README version table. " +
-                            $"The {ExampleModSync.WorkflowsDir} {string.Join(" and ", ExampleModSync.Workflows)} and the {ExampleModSync.Agents} a mod has are also replaced with ExampleMod's latest ({ExampleModSync.Agents} with the mod's names), except one with an ignore file in the mod's root ({string.Join(", ", ExampleModSync.Files.Select(ExampleModSync.IgnoreFileName))}); not with --check.")
+                            $"The {ExampleModSync.WorkflowsDir} {string.Join(" and ", ExampleModSync.Workflows)}, the {ExampleModSync.Agents} and the {ExampleModSync.EditorConfig} a mod has are also replaced with ExampleMod's latest ({ExampleModSync.Agents} with the mod's names), except one with an ignore file in the mod's root ({string.Join(", ", ExampleModSync.Files.Select(ExampleModSync.IgnoreFileName))}); not with --check.")
             .With(Check)
             .With(Force)
             .WithAction(result =>

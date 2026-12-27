@@ -28,6 +28,7 @@ Set these in the project file.
 | `PackageId` | none | The mod's `packageId`. `sync` writes it to `About.xml`, and a build fails when `About.xml` has a different one. When unset, `BuildMetadata.PackageId` reads `packageId` from `About.xml`. |
 | `Harmony` | `false` | `true` adds a compile-only `Lib.Harmony` reference, at the version `versions.json` gives the game version ([Harmony](versions.md#harmony)). `0Harmony.dll` is not shipped. |
 | `PublicizeGameAssemblies` | `true` | Publicizes `Assembly-CSharp` (Krafs.Publicizer), so private and internal game members can be used directly. `false` compiles against the original visibility. |
+| `EnforceCodeStyle` | `true` | Reports the code style rules of `.editorconfig` as build warnings (sets `EnforceCodeStyleInBuild`). `false` leaves them to the IDE. See [code analysis](code-analysis.md). |
 | `GenerateBuildMetadataClass` | `true` | `false` leaves out the generated `BuildMetadata` class. The `AssemblyMetadata` attributes and the [code analyzers](code-analysis.md) stay. |
 | `ModVersion` | from git tags | Sets the [mod version](build-and-deploy.md#mod-version) instead of reading it from the nearest `vX.Y.Z` tag. Usually passed as `-p:ModVersion=1.2.3`. |
 | `DeterministicPaths` | `true` in release builds, unset in debug | Maps the mod root to `/_/` and the NuGet package folder to `/_nuget/` in the compiler output, so the same commit gives byte-identical assemblies on any machine. Debug builds keep real paths so debuggers find the sources. Set `true` or `false` to override. |

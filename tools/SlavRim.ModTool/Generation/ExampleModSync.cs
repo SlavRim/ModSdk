@@ -7,13 +7,14 @@ namespace SlavRim.ModTool.Generation;
 /// <summary>
 /// Keeps the files a mod copied from ExampleMod in step with the ones in the ExampleMod repository:
 /// the workflows <c>sdk-update.yml</c> and <c>build.yml</c> under <c>.github/workflows/</c>, and
-/// <c>AGENTS.md</c> (with ExampleMod's names replaced by the mod's). Only a file the mod already has
-/// is updated: they are opt-in, never added.
+/// <c>AGENTS.md</c> (with ExampleMod's names replaced by the mod's), and the code style in
+/// <c>.editorconfig</c>. Only a file the mod already has is updated: they are opt-in, never added.
 /// </summary>
 /// <remarks>
 /// A file named after a synced file in the mod's root keeps that file as it is:
 /// <c>sdk-update.ignore</c> for <c>sdk-update.yml</c>, <c>build.ignore</c> for <c>build.yml</c>,
-/// <c>AGENTS.ignore</c> for <c>AGENTS.md</c>. ExampleMod itself (a mod named <c>ExampleMod</c>) is the
+/// <c>AGENTS.ignore</c> for <c>AGENTS.md</c>, <c>editorconfig.ignore</c> for <c>.editorconfig</c>.
+/// ExampleMod itself (a mod named <c>ExampleMod</c>) is the
 /// source of these files, so sync leaves them alone there: its local changes are never overwritten.
 /// </remarks>
 public static class ExampleModSync
@@ -26,11 +27,13 @@ public static class ExampleModSync
 
     public const string Agents = "AGENTS.md";
 
+    public const string EditorConfig = ".editorconfig";
+
     /// <summary>The workflows synced, by file name.</summary>
     public static readonly IReadOnlyList<string> Workflows = [SdkUpdate, Build];
 
     /// <summary>Every file synced, by file name.</summary>
-    public static readonly IReadOnlyList<string> Files = [.. Workflows, Agents];
+    public static readonly IReadOnlyList<string> Files = [.. Workflows, Agents, EditorConfig];
 
     /// <summary>ExampleMod's default branch, which the files come from.</summary>
     public const string SourceBaseUrl = "https://raw.githubusercontent.com/SlavRim/ExampleMod/HEAD/";
@@ -53,8 +56,8 @@ public static class ExampleModSync
 
     public static string SourceUrl(string file) => SourceBaseUrl + RelativePath(file);
 
-    /// <summary>The name the ignore command takes for a file: <c>sdk-update</c>, <c>build</c>, <c>AGENTS</c>.</summary>
-    public static string ShortName(string file) => Path.GetFileNameWithoutExtension(file);
+    /// <summary>The name the ignore command takes for a file: <c>sdk-update</c>, <c>build</c>, <c>AGENTS</c>, <c>editorconfig</c>.</summary>
+    public static string ShortName(string file) => Path.GetFileNameWithoutExtension(file.TrimStart('.'));
 
     /// <summary>Downloads a file, by file name, from ExampleMod.</summary>
     public static string Download(string file)
@@ -148,13 +151,16 @@ public static class ExampleModSync
     }
 
     /// <summary>
-    /// The content to write for a downloaded file: as downloaded for a workflow, with the mod's names for
-    /// AGENTS.md; null when the content is not the file asked for (an error page, another file).
+    /// The content to write for a downloaded file: as downloaded for a workflow or .editorconfig, with the
+    /// mod's names for AGENTS.md; null when the content is not the file asked for (an error page, another file).
     /// </summary>
     internal static string? Prepare(RepoLayout repo, string file, string content) =>
-        IsWorkflow(file)
-            ? LooksLikeWorkflow(content, ShortName(file)) ? content : null
-            : LooksLikeAgents(content) ? AdaptAgents(content, repo) : null;
+        file switch
+        {
+            _ when IsWorkflow(file) => LooksLikeWorkflow(content, ShortName(file)) ? content : null,
+            EditorConfig => LooksLikeEditorConfig(content) ? content : null,
+            _ => LooksLikeAgents(content) ? AdaptAgents(content, repo) : null,
+        };
 
     /// <summary>Named sets of synced files, which the ignore and include commands take in place of each file.</summary>
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> Sets =
@@ -163,13 +169,20 @@ public static class ExampleModSync
             ["workflows"] = Workflows,
         };
 
-    /// <summary>The names the ignore and include commands take: each set, then each file.</summary>
-    public static IEnumerable<string> Names => Sets.Keys.Concat(Files.Select(ShortName));
+    /// <summary>Other names for a synced file: <c>style</c> for <c>.editorconfig</c>.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Aliases =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["style"] = EditorConfig,
+        };
+
+    /// <summary>The names the ignore and include commands take: each set, each file, then each alias.</summary>
+    public static IEnumerable<string> Names => Sets.Keys.Concat(Files.Select(ShortName)).Concat(Aliases.Keys);
 
     /// <summary>
     /// The synced file names for <paramref name="names"/>, in order and without repeats. Each is a file
     /// (<c>sdk-update</c>, <c>build.yml</c>, <c>.github/workflows/build.yml</c>, <c>agents</c>,
-    /// <c>AGENTS.md</c>) or a set (<c>workflows</c>), ignoring case. Every name is checked before any is
+    /// <c>AGENTS.md</c>, <c>style</c> for <c>.editorconfig</c>) or a set (<c>workflows</c>), ignoring case. Every name is checked before any is
     /// used, so a typo is reported before anything changes.
     /// </summary>
     public static IReadOnlyList<string> Resolve(IEnumerable<string> names) =>
@@ -182,6 +195,11 @@ public static class ExampleModSync
         if (Sets.TryGetValue(fileName, out var set))
         {
             return set;
+        }
+
+        if (Aliases.TryGetValue(fileName, out var aliased))
+        {
+            return [aliased];
         }
 
         var match = Files.FirstOrDefault(file =>
@@ -216,6 +234,16 @@ public static class ExampleModSync
     internal static bool LooksLikeWorkflow(string content, string name) =>
         XmlIo.Normalize(content).Split('\n').Any(line => line.TrimEnd() == $"name: {name}")
         && content.Contains("jobs:", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Whether <paramref name="content"/> is ExampleMod's .editorconfig: the top-level file (<c>root = true</c>)
+    /// with a <c>[*.cs]</c> section, as opposed to an HTML error page.
+    /// </summary>
+    internal static bool LooksLikeEditorConfig(string content)
+    {
+        var lines = XmlIo.Normalize(content).TrimStart('\uFEFF').Split('\n').Select(line => line.Trim()).ToList();
+        return lines.Contains("root = true") && lines.Contains("[*.cs]");
+    }
 
     /// <summary>Whether <paramref name="content"/> is ExampleMod's AGENTS.md: a Markdown file titled <c># AGENTS.md</c> about the tool.</summary>
     internal static bool LooksLikeAgents(string content) =>
